@@ -1,0 +1,8 @@
+내리막 재료 출처
+
+사람 모델: Microsoft Rocketbox Avatar Library (MIT, 전문은 LICENSE-ROCKETBOX.txt)
+나뭇잎·덤불 사진 재질: 이전에 만든 우리동네·손발박자에서 가져옴 (원 출처 Poly Haven, ambientCG / CC0)
+부딪히는 소리: 우리동네에서 가져옴 (원 출처 OpenGameArt / CC0)
+관중 함성: 실제 녹음 (Freesound / CC0)
+눈·바위·돌바닥·폭포·산 재질, 자전거, 길, 도시: 새로 만듦
+3D 엔진: three.js (MIT)

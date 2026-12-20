@@ -1,0 +1,90 @@
+// 첫째 눈 산, 둘째 폭포 절벽. 밤 도시는 town.js
+import * as THREE from 'three';
+import * as K from './track.js';
+import { makeKit, v, fogU } from './kit.js';
+import { makeTown } from './town.js';
+const { mix, ss, clamp, ns, fbm, Z, pos, left, right, ground, base } = K;
+
+export async function makeWorld(renderer, scene, tick) {
+  const [k, alps] = await Promise.all([makeKit(renderer, tick), fetch('a/alps.bin').then(r => r.arrayBuffer()).then(b => new Uint16Array(b))]);
+  const G = [0, 1, 2].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), Tn = [0, 1].map(() => { const g = new THREE.Group(); scene.add(g); return g; });
+  const R = K.rnd(77), rr = (a, b) => a + (b - a) * R(), stones = [k.blob(6, .38, 3), k.blob(6, .42, 11)];
+  snowHill(k, G[0], alps, stones, rr, R); tick(); cliff(k, G[1], stones, rr, R); tick(); makeTown(k, G[2]); tick();
+  k.bore(Tn[0], Z.t1 - 2, Z.t1e, [.9, 1, 1.2], [1.7, 1.0, .66]); k.bore(Tn[1], Z.t2 - 2, Z.t2e, [1.3, .8, .5], [2.2, .85, .28]);
+  return { G, Tn, T: k.T, time: k.time, lamps: k.lamps };
+}
+
+function snowHill(k, g, alps, stones, rr, R) {
+  const { T, add, flat, ribbon, Pile, frameAt, along, people, card, rock, portal } = k;
+  const snow = flat({ n: T.snow_n, rep: new THREE.Vector2(1 / 7, 1 / 7), bump: .85, rough: .62, env: .5 }), us = [];
+  for (const a of [0, 2, 4, 5.5, 7, 8.2, 9.2, 10.3, 12, 15, 20, 27, 36, 48, 64, 84, 110, 145]) { us.push(a); if (a) us.unshift(-a); }
+  const prof = (s, u) => { const a = Math.max(0, Math.abs(u) - 8.4); let y = ground(s, u) - K.rampAt(s, u); if (a > 0) y += .95 * ss(0, 2.2, a) * (1 + .5 * ns(s * .2, u)) - Math.max(0, a - 2) * .06 + fbm(s * .03, u * .035 + 4, 4) * 15 * ss(2, 40, a) + (u < 0 ? 9 * ss(4, 34, a) : -5 * ss(6, 40, a)) - Math.pow(Math.max(a - 30, 0), 1.3) * .2; return y; };
+  ribbon(g, snow, 0, Z.t1 + 6, 1.6, us.length, (s, j) => { const u = us[j], e = Math.abs(u) > 8.4 ? 1 : .93, w = Math.abs(u) <= 8.4 && s > 24 ? ss(1.7, .2, Math.abs(s % 14 - 7)) * .8 : 0; return [u, prof(s, u), mix(.86 * e, .16, w), mix(.885 * e, .42, w), mix(.93 * e, .88, w)]; });
+  for (const r of K.RAMPS) { // 점프대
+    const m = 12, dye = [.12, .38, .85], bright = [.9, .915, .95];
+    ribbon(g, snow, r.s - r.len, r.s, 1, m, (s, j) => { const q = j / (m - 1) * 2 - 1, u = r.u + q * r.w, c = s > r.s - 1.2 || Math.abs(q) > .9 ? dye : bright; return [u * .998, ground(s, u * .996) + .02, ...c]; }, { cast: 1 });
+    for (const sd of [-1, 1]) ribbon(g, snow, r.s - r.len, r.s, 1, 5, (s, j) => { const t = K.rampAt(s, r.u); return [r.u + sd * (r.w + (4 - j) / 4 * .5), ground(s, r.u + r.w * sd * 1.3) - .2 + (t + .22) * j / 4, .88, .91, .97, j * 1.4 * t / 5, s]; }, { cast: 1, flip: sd > 0 });
+    const p = new Pile(), y0 = ground(r.s + .1, 0) - .3, y1 = ground(r.s, 0) + .02, q = (u, y) => pos(r.s, u).setY(y); for (let i = 0; i < 6; i++) { const a = r.u - r.w + i / 3 * r.w, b = a + r.w / 3; p.quad(q(b, y0), q(a, y0), q(a, y1), q(b, y1), [.8, .85, .95], [0, 0, 1, 0, 1, 2, 0, 2]); } add(g, p.geo(), snow, { cast: 1 });
+  }
+  { // 멀리 선 산
+    const S = 7200, n = 230, mg = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = mg.attributes.position, uv = mg.attributes.uv, mid = pos(430, 0);
+    const H = (x, z) => { x = (x / 3000 % 1 + 1) % 1 * 256; z = (z / 3000 % 1 + 1) % 1 * 256; const i = x | 0, j = z | 0, f = x - i, e = z - j, q = (a, b) => alps[(b & 255) * 256 + (a & 255)] / 65535; return mix(mix(q(i, j), q(i + 1, j), f), mix(q(i, j + 1), q(i + 1, j + 1), f), e); };
+    for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), d = Math.hypot(x, z * .85); a.setY(i, mid.y - 330 + H(x, z) * (110 + 640 * ss(420, 1900, d)) - 140 * (1 - ss(150, 700, d))); uv.setXY(i, x / 3000, -z / 3000); } mg.computeVertexNormals();
+    const m = add(g, mg, new THREE.MeshStandardMaterial({ map: T.alps_c, normalMap: T.alps_n, normalScale: new THREE.Vector2(.9, .9), roughness: .85, envMapIntensity: .5 }), { rec: false }); m.position.set(mid.x, 0, mid.z); m.updateMatrix();
+  }
+  const poles = [], nets = new Pile(), crowd = [], st = [[], []];
+  for (let s = 24; s < Z.t1 - 12; s += 8) for (const e of [-1, 1]) poles.push({ s, p: pos(s, e * 9.1).setY(prof(s, e * 9.1) + .9), rz: rr(-.05, .05), c: (s / 8 | 0) % 2 ? [.95, .16, .05] : [.04, .22, .8] });
+  along(g, new THREE.CylinderGeometry(.035, .035, 2.1, 6), new THREE.MeshStandardMaterial({ roughness: .5 }), poles, { cast: 1 });
+  for (const r of [{ s: 40, len: 30 }, ...K.RAMPS]) for (const e of [-1, 1]) for (let s = r.s - r.len - 14; s < r.s + 20; s += 2.5) {
+    const u = e * 11.4, q = (s, h) => pos(s, u).setY(prof(s, u) + h), c = (s / 10 | 0) % 2 ? [.92, .25, .04] : [.03, .2, .62]; nets.quad(q(s, 0), q(s + 2.5, 0), q(s + 2.5, 1.05), q(s, 1.05), c);
+    for (let i = 0; i < 4; i++) if (R() < .8) { const U = e * rr(12, 14.5), S = s + rr(0, 2.5); crowd.push({ s: S, p: pos(S, U).setY(prof(S, U) + 1.25), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); }
+  }
+  for (const q of poles) if ((q.s / 8 | 0) % 2) { const e = Math.sign(q.p.clone().sub(pos(q.s, 0)).dot(K.dirR(q.s))), a = (u, h) => pos(q.s, e * u).setY(q.p.y + h); nets.quad(a(9.1, .1), a(7.9, .02), a(7.9, .85), a(9.1, .95), [.95, .2, .03]); } add(g, nets.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }), { cast: 1 }); people(g, crowd, card(T.crowd));
+  for (let i = 0; i < 120; i++) { const s = rr(10, 860), u = (R() < .5 ? -1 : 1) * rr(17, 70), q = rr(.8, 3.6); st[i % 2].push({ s, p: pos(s, u).setY(prof(s, u) - q * .25), ry: rr(0, 6), k: q, sy: q * rr(.5, .9), c: [.5, .48, .5] }); } st.forEach((l, i) => along(g, stones[i], rock, l, { cast: 1, rec: 1 }));
+  const lift = new Pile(), grey = [.25, .28, .3], at = s => frameAt(s, 27, 13.4, 1); // 리프트
+  for (let s = 30; s < 840; s += 90) { const F = at(s); lift.tube(pos(s, 27).setY(prof(s, 27) - 2), F.P(0, .1, 0), .32, .24, grey); lift.box(F, -.2, .2, 0, .3, -2.6, 2.6, grey); for (const e of [-2.4, 2.4]) lift.tube(F.P(0, .2, e), at(Math.min(840, s + 90)).P(0, .2, e), .035, .035, [.05, .05, .06], 4); for (let j = 12; j < 90; j += 26) { const f = at(s + j); for (const e of [-2.4, 2.4]) { lift.tube(f.P(0, .1, e), f.P(0, -2.4, e), .03, .03, [.1, .1, .1], 4); lift.box(f, -.7, .7, -2.5, -2.4, e - .3, e + .3, [.5, .1, .05]); lift.box(f, -.7, .7, -2.5, -1.7, e + .25, e + .3, [.5, .1, .05]); } } }
+  add(g, lift.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 }));
+  const gate = new Pile(), F = frameAt(16, 0, 0, 1), y = ground(16, 0) - base(16); for (const e of [-1, 1]) gate.box(F, -.35, .35, y - 1, y + 4.6, e * 7 - .35, e * 7 + .35, [.04, .05, .07]); gate.box(F, -.4, .4, y + 4.1, y + 5.2, -7.4, 7.4, [.85, .2, .03]); for (let i = 0; i < 26; i++) for (let j = 0; j < 2; j++) { const z = -6.5 + i * .5, c = (i + j) % 2 ? [.9, .9, .9] : [.02, .02, .025]; gate.box(F, -.43, .43, y + 4.15 + j * .5, y + 4.65 + j * .5, z, z + .5, c); } for (const e of [-1, 1]) for (let j = 0; j < 4; j++) gate.box(F, -.37, .37, y + .4 + j, y + .75 + j, e * 7 - .37, e * 7 + .37, [.85, .2, .03]); add(g, gate.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 }), { cast: 1 });
+  portal(g, Z.t1 - 2, (h, q) => h > .12 + .2 * ns(h * 9, q * 2.3) ? [2.2, 2.3, 2.5] : [.75, .74, .78], 9);
+}
+
+function cliff(k, g, stones, rr, R) {
+  const { T, add, tri, ribbon, along, bushes, card, rock, rock2, portal, bill, time } = k, mists = [];
+  const A = 30, B = 15, D = 22, s0 = Z.t1e - 4, s1 = Z.t2 + 2, fallK = s => Math.exp(-(((s - Z.fall) / 26) ** 2)), dark = s => ss(Z.crack - 3, Z.crack + 5, s) * (1 - ss(Z.cracke - 9, Z.cracke + 1, s));
+  const red = (s, h) => { // 붉은 사암: 지층 띠, 검은 물때, 이끼
+    const st = ns(h * .33 + fbm(s * .02, h * .05, 2) * 3, 1) * .5 + .5, vs = ss(.15, .75, ns(s * .22, h * .012 + 7)) * ss(6, 30, h) * .75, m = ss(.12, .42, fbm(s * .07 + 20, h * .12, 3)) * (h < 26 ? 1 : .35) * .75, q = (1 - fallK(s) * .35) * (1 - dark(s) * mix(.93, .25, ss(12, 34, h))) * mix(.5, 1, ss(-.5, 4, h));
+    return [0, 1, 2].map(i => mix(mix(mix([1.15, .44, .25][i], [1.6, .72, .43][i], st), [.42, .28, .24][i], vs), [.34, .5, .13][i], m) * q);
+  };
+  const wall = (s, h) => { const w = ss(10, 70, h), c = ss(Z.crack - 3 - w * 75, Z.crack + 5 + w * 10, s) * (1 - ss(Z.cracke - 9, Z.cracke + 1, s)); let o = .35 + ss(.5, 5, h) * (2.2 + fbm(s * .035, h * .03, 4) * 9 + Math.abs(ns(h * .28, s * .015)) * 2.1 - 1.5 * ss(8, 40, h) + ns(s * .4, h * .5) * .5) + h * .035 + Math.pow(Math.max(0, h - 62), 1.6) * .07 * (1.2 + ns(s * .05, 5)) + (ss(5, 16, h) * 9 + Math.max(0, h - 8) * .5) * (1 - Math.exp(-(((s + fbm(h * .045, s * .02 + 3, 3) * 70 - Z.fall) / 88) ** 2))); return mix(Math.max(o, .25 - 1.1 * ss(3, 9, h)), .25 + fbm(s * .2, h * .2, 3) * .35 - ss(5, 15, h) * .35, c) + fallK(s) * ss(2, 25, h) * 3; };
+  const edge = s => right(s) + .75 + ns(s * .31, 3) * .28 + ns(s * 1.3, 9) * .12;
+  const bed = tri({ c: T.rock_c, n: T.rock_n, k: .21, bump: 1.5, hue: .75 }), face = (s, j) => {
+    if (j < A) { const h = 100 * Math.pow((A - 1 - j) / (A - 1), 1.75), l = left(s); return [l - wall(s, h), ground(s, l - .3) + h * (1 + .5 * ss(10, 90, h) * fbm(s * .028, 7, 4)) - (h < .1 ? .1 : 0), ...red(s, h)]; }
+    if (j < A + B) { const t = (j - A + .5) / B, u = mix(left(s) - .3, edge(s), t), q = (1 - .9 * dark(s)) * (1 - .5 * fallK(s)) * (1 + .18 * Math.exp(-(((u + .1) / 1.1) ** 2))), n = fbm(s * .3, u * .6, 2) * .22; return [u, ground(s, u) - (t > .96 ? .12 : 0), (.84 + n) * q, (.40 + n * .6) * q, (.27 + n * .4) * q]; }
+    const t = (j - A - B + 1) / D, h = -175 * Math.pow(t, 1.9), o = 1.2 * ss(0, -3, h) + fbm(s * .05 + 9, h * .04, 4) * Math.min(14, -h * .28) + Math.abs(ns(h * .22, s * .02)) * Math.min(3, -h * .2) - h * .13; return [edge(s) + Math.max(.04, o), base(s) + h - .25, ...red(s, 30 - h)];
+  };
+  ribbon(g, rock2, s0, s1, 1.5, A + 1, face); ribbon(g, bed, s0, s1, 1.5, B + 1, (s, j) => face(s, A + j)); ribbon(g, rock2, s0, s1, 1.5, D + 1, (s, j) => face(s, A + B - 1 + j));
+  const Hc = s => 15 * ss(Z.crack - 5, Z.crack + 4, s) * (1 - ss(Z.cracke - 4, Z.cracke + 3, s)); // 바위 틈 오른쪽
+  ribbon(g, rock2, Z.crack - 6, Z.cracke + 4, .8, 26, (s, j) => { const H = Hc(s), r = right(s); if (j < 13) { const h = H * j / 12; return [r + .3 + fbm(s * .23 + 5, h * .22, 3) * .5 - ss(3, 13, h) * .95 + (1 - ss(0, 6, H)) * .8, ground(s, r) + h - .25, ...red(s, h).map(x => x * (.85 + h * .045))]; } const t = (j - 12) / 13; return [r + .3 + t * 11 + fbm(s * .1, t * 4, 3) * 1.6, ground(s, r) - .25 + H * Math.cos(t * 1.75) * (1 + .15 * ns(s * .2, t * 5)) - t * t * 12, ...red(s, 12).map((x, i) => Math.max(x, [.9, .48, .28][i]) * mix(1, .6, t))]; });
+  const st = [[], []], bu = [];
+  for (let i = 0; i < 330; i++) { const s = rr(s0 + 12, s1 - 14); if (s > Z.crack - 10 && s < Z.cracke + 3) continue; const e = R() < .62, u = e ? edge(s) + rr(-.12, .5) : left(s) - rr(.15, .5), q = e ? rr(.16, .62) : rr(.2, .8); st[i % 2].push({ s, p: pos(s, u).setY(ground(s, u) + q * .12), ry: rr(0, 6), rx: rr(-.4, .4), k: q, sy: q * rr(.6, 1), c: red(s, 20).map(x => x * .9) }); }
+  for (const [s, u, q] of [[1004, 5.2, 1.3], [1062, 5.6, 2], [1140, 5.4, 1.7], [1205, 6.4, 5], [1222, -5.2, 4.2], [1420, 5.6, 3.1], [1478, 5.6, 2.8], [1545, 5.7, 3.4], [1602, 5.3, 2.6]]) st[0].push({ s, p: pos(s, u).setY(base(s) + q * .05), ry: s, k: q, sy: q * 1.15, c: red(s, 14) });
+  st.forEach((l, i) => along(g, stones[i], rock, l, { cast: 1, rec: 1 }));
+  for (let i = 0; i < 520; i++) { const s = rr(s0 + 8, s1 - 12); if (s > Z.crack - 4 && s < Z.cracke + 2) continue; const e = R() < .5, hi = !e && R() < .25 ? rr(6, 14) : 0, u = e ? edge(s) + rr(-.05, .4) : left(s) - (hi ? wall(s, hi) + .35 : rr(.25, .7)), q = hi ? rr(1.1, 2) : rr(.35, .95), w = 1 - .4 * fallK(s); bu.push({ s, p: pos(s, u).setY((hi ? ground(s, left(s)) + hi : ground(s, u)) + q * .33 - (e ? .25 : 0)), ry: rr(0, 6), k: q, q: R() * 4 | 0, c: [.5 * w * rr(.7, 1.1), .56 * w * rr(.7, 1.1), .36 * w] }); }
+  bushes(g, bu, card(T.bush));
+  // 폭포: 절벽 꼭대기에서 길 앞으로 휘어 떨어지는 물. 길은 그 뒤를 지난다
+  const water = (q, sp, al) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: time, m: { value: T.fall }, k: { value: v(...q) }, sp: { value: sp }, al: { value: al }, fc: fogU.c, fd: fogU.d }, vertexShader: 'varying vec2 u;varying float d;void main(){u=uv;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform float t,sp,al,fd;uniform vec3 k,fc;uniform sampler2D m;varying vec2 u;varying float d;void main(){float y=pow(u.y,.62);float a=texture2D(m,vec2(u.x*k.x+k.z,y*k.y+t*sp)).r,b=texture2D(m,vec2(u.x*k.x*2.1+.3,y*k.y*1.7+t*sp*1.35)).r;float e=smoothstep(0.,.22,u.x+(a-.5)*.2)*smoothstep(1.,.78,u.x+(b-.5)*.2);float q=clamp(a*.75+b*.55-.18+u.y*.12,0.,1.);vec3 c=mix(vec3(.60,.68,.76),vec3(1.5,1.55,1.6),q*q);float f=1.-exp(-fd*fd*d*d);gl_FragColor=vec4(mix(c,fc,f),clamp(q*1.6+.6,0.,1.)*e*al);}' });
+  const sheet = (a, b, du, seg) => { const n = 10, P = [], U = [], I = []; for (let j = 0; j <= seg; j++) { const t = j / seg, h = mix(99, -172, t), o = (99 - h) / 99; for (let i = 0; i <= n; i++) { const p = pos(mix(a, b, i / n) + (i / n - .5) * o * 5, mix(left(Z.fall) - wall(Z.fall, 92) + .6 + du * .4, 6.4 + du, Math.pow(o, .55)) + ns(i * .9, 3) * .6).setY(base(Z.fall) + h); P.push(p.x, p.y, p.z); U.push(i / n, t); if (j < seg && i < n) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); } } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); return q; };
+  [[[.6, 6.5, 0], .95, .98, 0, 1325, 1366], [[.45, 5, .4], .85, .85, 1.1, 1322, 1369], [[.8, 8, .7], .6, .5, 2.4, 1316, 1375]].forEach(([q, sp, al, du, a, b], i) => { add(g, sheet(a, b, du, 40), water(q, -sp, al), { rec: false }).renderOrder = 3 + i; });
+  for (let i = 0; i < 70; i++) mists.push([pos(rr(1318, 1385), rr(8, 17), i < 40 ? rr(-14, 4) : rr(-60, 60)), rr(4, 11), rr(.12, .3)]); for (let i = 0; i < 46; i++) mists.push([pos(rr(1300, 1395), rr(8, 40), rr(-176, -120)), rr(22, 46), rr(.3, .6)]);
+  bill(g, mists, 0, [.82, .88, .94]);
+  // 골짜기 밀림과 건너편 탁자 산
+  const c = pos(1330, 170), mx = new THREE.PlaneGeometry(5200, 5200, 150, 150).rotateX(-Math.PI / 2), a = mx.attributes.position, uv = mx.attributes.uv, col = new Float32Array(a.count * 3), y0 = base(1400) - 200;
+  for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), d = Math.hypot(x, z), w = .8 + fbm(x * .004 + 9, z * .004, 3) * .9; a.setY(i, fbm(x * .0022, z * .0022, 5) * mix(60, 150, ss(200, 1600, d)) - 15); uv.setXY(i, x / 210, z / 210); col.set([w * .8, w * .72, w * .5], i * 3); } mx.setAttribute('color', new THREE.BufferAttribute(col, 3)); mx.computeVertexNormals();
+  const jm = add(g, mx, new THREE.MeshStandardMaterial({ map: T.jungle_c, normalMap: T.jungle_n, normalScale: new THREE.Vector2(1.4, 1.4), vertexColors: true, roughness: 1, envMapIntensity: .4 }), { rec: false }); jm.position.set(c.x, y0, c.z); jm.updateMatrix();
+  const away = pos(1500, 0).sub(pos(1000, 0)).setY(0).normalize(), sd = v(-away.z, 0, away.x), big = tri({ c: T.rock_c, n: T.rock_n, k: .0045, ky: .0035, bump: 1.2 });
+  for (const [f, r, w, h] of [[900, 500, 260, 330], [1500, 150, 420, 420], [1250, 1000, 330, 360], [300, 1300, 420, 380], [1900, 1300, 500, 470], [-500, 1500, 480, 420]]) { // 탁자 산
+    const o = c.clone().addScaledVector(away, f).addScaledVector(sd, r).setY(y0 - 25), n = 72, m = 18, P = [], C = [], I = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = i / n * 6.2832, t = j / m, q = 1 + fbm(Math.cos(a) * 2.2 + w, Math.sin(a) * 2.2, 4) * .75, cap = j > m - 3, y = cap ? h + (j - m + 2) * 4 : h * Math.pow(t / ((m - 3) / m), .9), talus = Math.pow(1 - Math.min(1, t * 1.15), 2.2) * .75, x = w * q * (cap ? [1, .6, 0][j - m + 2] : 1 + talus + Math.abs(ns(t * 9, w)) * .035 + fbm(Math.cos(a) * 9, Math.sin(a) * 9 + t * 2, 3) * .07), s = ns(t * 14, w) * .5 + .5; P.push(o.x + Math.cos(a) * x, o.y + y, o.z + Math.sin(a) * x); C.push(...(cap || talus > .22 ? [.42, .62, .2] : [mix(1.1, 1.7, s), mix(.52, .86, s), mix(.36, .58, s)])); if (j < m && i < n) { const q = j * (n + 1) + i; I.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); } }
+    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); b.setIndex(I); b.computeVertexNormals(); add(g, b, big, { rec: false });
+  }
+  portal(g, Z.t2 - 2, (h, q) => red(Z.t2 + q * 9, 8 + h * 45), 9);
+}

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#0a1a36">
+<title>내리막</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--ink:#fff;--go:#ffb21a;font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0a1a36;color:var(--ink);touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud,#top,#end,#load{position:fixed;inset:0;pointer-events:none}
+#hud{opacity:0;transition:opacity .3s;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.45)}
+.run #hud{opacity:1}
+#bar{position:absolute;left:18px;right:74px;top:calc(env(safe-area-inset-top) + 24px);height:3px;background:rgba(255,255,255,.32);border-radius:2px}
+#bar i{position:absolute;top:50%;width:8px;height:8px;margin:-4px;border-radius:50%;background:rgba(255,255,255,.8)}
+#bar i.me{width:14px;height:14px;margin:-7px;background:var(--go);z-index:2}
+#rank{position:absolute;left:18px;top:calc(env(safe-area-inset-top) + 40px);font-weight:800;font-size:54px;line-height:1;letter-spacing:-.04em}
+#rank small{font-size:20px;font-weight:600;opacity:.8;margin-left:3px;letter-spacing:0}
+#spd{position:absolute;right:18px;top:calc(env(safe-area-inset-top) + 62px);text-align:right;font-weight:800;font-size:44px;line-height:1;letter-spacing:-.04em}
+#spd small{display:block;font-size:13px;font-weight:600;opacity:.8;letter-spacing:0;margin-top:3px}
+#mute{position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 4px);width:44px;height:44px;border:0;background:none;padding:10px;pointer-events:auto;color:#fff;z-index:5}
+#mute svg{width:24px;height:24px;display:block}
+#go{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);width:92px;height:92px;margin-left:-46px;border:0;border-radius:50%;pointer-events:auto;background:conic-gradient(var(--go) calc(var(--b,0)*1turn),rgba(255,255,255,.22) 0);padding:6px;touch-action:none;transition:transform .08s}
+#go span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:rgba(12,16,24,.72);color:#fff}
+#go svg{width:40px;height:40px}
+#go.on{transform:scale(.92)}#go.on span{background:var(--go);color:#1a1204}
+#go .f{display:none}#go.air .f{display:block}#go.air .b{display:none}#go.air{background:#fff}
+#say{position:absolute;left:0;right:0;top:27%;text-align:center;font-weight:800;font-size:64px;letter-spacing:-.04em;opacity:0}
+#say.p{animation:p .9s ease-out}
+@keyframes p{0%{opacity:0;transform:scale(1.5)}14%{opacity:1;transform:scale(1)}65%{opacity:1}100%{opacity:0;transform:scale(.98)}}
+#dim{position:fixed;inset:0;background:#000;opacity:0;pointer-events:none}
+#top,#end{display:flex;flex-direction:column;justify-content:space-between;padding:calc(env(safe-area-inset-top) + 9vh) 26px calc(env(safe-area-inset-bottom) + 34px);background:linear-gradient(rgba(5,16,40,.5),transparent 34%,transparent 60%,rgba(5,14,30,.65));transition:opacity .35s}
+h1{margin:0;font-size:clamp(72px,24vw,132px);line-height:.95;font-weight:900;letter-spacing:-.07em}
+.big{pointer-events:auto;align-self:center;width:100%;max-width:380px;border:0;border-radius:16px;padding:20px;font:inherit;font-size:24px;font-weight:800;background:var(--go);color:#1a1204}
+.big:active{transform:scale(.98)}
+#end{opacity:0;visibility:hidden}.done #end{opacity:1;visibility:visible}.done #end .big{pointer-events:auto}.done #hud{opacity:0}
+.run #top,.done #top{opacity:0;visibility:hidden}
+#end p{margin:10px 0 0;font-size:24px;font-weight:700;font-variant-numeric:tabular-nums}
+#load{background:#0a1a36;display:grid;place-items:center;transition:opacity .5s;z-index:9}
+#load b{width:min(60vw,260px);height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
+#load b i{display:block;height:100%;width:0;background:var(--go)}
+#load p{position:absolute;top:55%;padding:0 24px;text-align:center;font-size:17px}
+@media (orientation:landscape) and (max-height:560px){#top,#end{padding-top:24px}h1{font-size:72px}#rank{font-size:40px}#spd{font-size:36px}#go{left:auto;right:calc(env(safe-area-inset-right) + 26px);margin:0}}
+button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div id="hud"><div id="bar"></div><div id="rank"></div><div id="spd"><span></span><small>km/h</small></div><div id="say"></div>
+<button id="go" aria-label="가속, 공중에서는 공중제비"><span><svg class="b" viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 1 4 14h6.5L9 23 20 9.5h-7z"/></svg><svg class="f" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12a8 8 0 1 1-2.6-5.9"/><path d="M20.5 2.5v5h-5"/></svg></span></button></div>
+<div id="dim"></div>
+<div id="top"><h1>내리막</h1><button class="big" id="start">출발</button></div>
+<div id="end"><div><h1 id="place"></h1><p id="time"></p></div><button class="big" id="again">다시</button></div>
+<button id="mute" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12"/></svg></button>
+<div id="load"><b><i></i></b><p></p></div>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
+<script type="module" src="game.js"></script>
+</body>
+</html>

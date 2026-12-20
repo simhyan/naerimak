@@ -1,0 +1,93 @@
+// 자전거와 사람. 자기 앞은 +z, 오른쪽은 -x, 바퀴가 닿는 땅이 y=0
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
+const V3 = THREE.Vector3, Q4 = THREE.Quaternion, v = (x, y, z) => new V3(x, y, z), UP = v(0, 1, 0), X = v(1, 0, 0), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
+const clamp = (a, b, c) => Math.max(b, Math.min(c, a));
+// 색, 금속, 거칠기를 꼭짓점마다 담아 한 재질로 그린다
+export const paint = (g, c, m = 0, r = .6) => { g = g.index ? g.toNonIndexed() : g; const n = g.attributes.position.count, C = new THREE.Color(c), a = new Float32Array(n * 3), b = new Float32Array(n * 2); for (let i = 0; i < n; i++) { a.set([C.r, C.g, C.b], i * 3); b.set([m, r], i * 2); } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); g.setAttribute('mr', new THREE.BufferAttribute(b, 2)); g.deleteAttribute('uv'); return g; };
+export const partMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: 1.1 });
+partMat.onBeforeCompile = s => { s.vertexShader = 'attribute vec2 mr;varying vec2 vMr;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvMr=mr;'); s.fragmentShader = 'varying vec2 vMr;\n' + s.fragmentShader.replace('#include <roughnessmap_fragment>', 'float roughnessFactor=vMr.y;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor=vMr.x;'); };
+const tube = (a, b, r, r2 = r, n = 12) => { const d = b.clone().sub(a), g = new THREE.CylinderGeometry(r2, r, d.length(), n, 1); g.applyQuaternion(q1.setFromUnitVectors(UP, d.clone().normalize())); g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2); return g; };
+const curve = (pts, r, n = 24, k = 8) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), n, r, k);
+const box = (w, h, d, x, y, z, rx = 0, ry = 0, rz = 0) => { const g = new THREE.BoxGeometry(w, h, d); g.rotateX(rx); g.rotateY(ry); g.rotateZ(rz); g.translate(x, y, z); return g; };
+const sph = (r, x, y, z, sx = 1, sy = 1, sz = 1, n = 12) => { const g = new THREE.SphereGeometry(r, n, n * .7 | 0); g.scale(sx, sy, sz); g.translate(x, y, z); return g; };
+const WR = .355, AX = v(0, WR, .68), BX = v(0, WR, -.5), HEADT = v(0, .98, .385), HEADB = v(0, .84, .435), BB = v(0, .36, -.04), STEER = v(0, 1.06, .375);
+function wheel() {
+  const p = [paint(new THREE.TorusGeometry(WR - .03, .031, 10, 44).rotateY(Math.PI / 2), '#0c0c0d', 0, .9), paint(new THREE.TorusGeometry(WR - .068, .013, 6, 40).rotateY(Math.PI / 2), '#17181a', .6, .35), paint(new THREE.CylinderGeometry(.026, .026, .1, 12).rotateZ(Math.PI / 2), '#b9bec4', .9, .3), paint(new THREE.RingGeometry(.055, .095, 28).rotateY(Math.PI / 2).translate(.052, 0, 0), '#a9adb2', .9, .35), paint(new THREE.RingGeometry(.055, .095, 28).rotateY(-Math.PI / 2).translate(.051, 0, 0), '#a9adb2', .9, .35)];
+  const kn = []; for (let i = 0; i < 46; i++) for (const x of [-.02, 0, .02]) { const a = (i + (x ? .5 : 0)) / 46 * 6.2832; const g = new THREE.BoxGeometry(.014, .009, .02); g.translate(x, WR - (x ? .004 : .0), 0); g.rotateX(a); kn.push(g); } p.push(paint(mergeGeometries(kn), '#111112', 0, .95));
+  for (let i = 0; i < 24; i++) { const a = i / 24 * 6.2832, s = i % 2 ? .04 : -.04, b = a + (i % 4 < 2 ? .5 : -.5); p.push(paint(tube(v(s, Math.sin(b) * .025, Math.cos(b) * .025), v(0, Math.sin(a) * (WR - .07), Math.cos(a) * (WR - .07)), .0012, .0012, 3), '#d0d4d8', .9, .3)); }
+  return mergeGeometries(p);
+}
+function frame(col) {
+  const p = [], F = (a, b, r, r2) => p.push(paint(tube(a, b, r, r2, 14), col, .35, .28)), seat = v(0, .74, -.2);
+  F(HEADB, HEADT, .032); F(v(0, .93, .39), v(0, .72, -.14), .031, .022); F(v(0, .86, .42), BB, .036, .038); F(BB, v(0, .78, -.2), .022, .019);
+  for (const s of [-1, 1]) { F(v(s * .035, .42, -.1), v(s * .062, WR, -.5), .014, .011); F(v(s * .03, .74, -.17), v(s * .062, WR + .01, -.5), .012, .009); }
+  p.push(paint(tube(v(0, .78, -.2), v(0, .88, -.225), .015), '#15161a', .6, .3), paint(sph(.1, 0, .9, -.25, .62, .28, 1.35, 14), '#101113', 0, .7), paint(tube(v(0, .84, .2), v(0, .6, .03), .022), '#1b1d21', .5, .3), paint(tube(v(0, .8, .17), v(0, .64, .06), .034), '#d8342a', .3, .4));
+  p.push(paint(new THREE.CylinderGeometry(.085, .085, .008, 30).rotateZ(Math.PI / 2).translate(-.05, BB.y, BB.z), '#26282c', .8, .35), paint(tube(v(-.05, BB.y + .08, BB.z), v(-.05, WR + .05, -.5), .005, .005, 4), '#2c2d30', .8, .5), paint(tube(v(-.05, BB.y - .08, BB.z), v(-.05, WR - .09, -.46), .005, .005, 4), '#2c2d30', .8, .5), paint(new THREE.CylinderGeometry(.07, .03, .05, 20).rotateZ(Math.PI / 2).translate(-.045, WR, -.5), '#8d9298', .9, .35));
+  p.push(paint(box(.02, .02, .19, .08, BB.y, BB.z - .09), '#1d1f22', .7, .35), paint(box(.02, .02, .19, -.08, BB.y, BB.z + .09), '#1d1f22', .7, .35), paint(box(.1, .018, .09, .15, BB.y, BB.z - .17), '#2a2c30', .6, .5), paint(box(.1, .018, .09, -.15, BB.y, BB.z + .17), '#2a2c30', .6, .5));
+  return mergeGeometries(p);
+}
+// 핸들 뭉치: 원점이 조향관 꼭대기
+const BW = .345; function bars(mine) {
+  const p = [], m = (g, c, a, b) => p.push(paint(g, c, a, b)), k = mine ? 36 : 14, y = .055, z = .045;
+  m(curve([v(-BW, y + .035, z - .05), v(-.2, y + .03, z - .012), v(-.09, y + .004, z), v(0, y, z), v(.09, y + .004, z), v(.2, y + .03, z - .012), v(BW, y + .035, z - .05)], .0125, k, 12), '#d4d8dc', .92, .24); m(tube(v(-.045, y, z), v(.045, y, z), .0165), '#d4d8dc', .9, .24);
+  m(box(.052, .05, .07, 0, y - .004, z - .028), '#17181b', .6, .32); m(box(.056, .044, .018, 0, y, z + .019), '#202226', .7, .3); m(tube(v(0, .0, -.01), v(0, .088, -.034), .021), '#17181b', .6, .34); m(tube(v(0, .082, -.032), v(0, .091, -.035), .0215), '#2a2c30', .8, .35); m(sph(.008, 0, .092, -.0355), '#cfd3d7', 1, .2);
+  for (const s of [-1, 1]) {
+    for (const b of [-.014, .014]) m(new THREE.CylinderGeometry(.0042, .0042, .006, 8).rotateX(Math.PI / 2).translate(s * .02, y + b, z + .03), '#cfd3d7', 1, .25);
+    const A = v(s * .235, y + .0335, z - .022), B = v(s * (BW + .004), y + .035, z - .0505); m(tube(A, B, .0165, .0165, 14), '#141517', 0, .85); for (let i = 1; i < 12; i++) { const c = A.clone().lerp(B, i / 12); m(tube(c, c.clone().lerp(B, .03), .0178, .0178, 12), '#0b0b0c', 0, .95); } m(tube(A, A.clone().lerp(B, .07), .0195), '#c9402f', .7, .3); m(tube(B.clone().lerp(A, .07), B.clone().lerp(A, -.02), .0195), '#c9402f', .7, .3);
+    const C = v(s * .195, y + .03, z - .012); m(tube(C, C.clone().add(v(s * .022, .001, -.004)), .0185), '#1b1c1f', .5, .4); m(tube(C.clone().add(v(-s * .045, .004, .022)), C.clone().add(v(s * .03, 0, .03)), .0105, .0125), '#1b1c1f', .5, .35); // 브레이크 통
+    m(curve([C.clone().add(v(s * .012, -.002, .03)), C.clone().add(v(s * .05, -.006, .062)), C.clone().add(v(s * .115, -.006, .05))], .0052, 10, 6), '#c3c8cd', .9, .25); m(sph(.0105, C.x + s * .05, C.y + .018, C.z + .012, 1.3, .5, 1), s > 0 ? '#1d7a5a' : '#1c5f96', .7, .25);
+    m(curve([C.clone().add(v(-s * .045, .004, .022)), v(s * .1, y + .075, z + .07), v(s * .03, y + .06, z + .115), v(-s * .02, y - .03, z + .09), v(-s * .03, -.12, .05)], .0028, 22, 5), '#0f1011', .1, .5); m(curve([C.clone().add(v(-s * .02, -.008, .005)), v(s * .08, y + .03, z + .08), v(s * .015, y + .01, z + .09), v(0, -.1, .03)], .0022, 18, 5), '#131416', .1, .5);
+  }
+  if (mine) { m(box(.04, .004, .058, 0, y + .022, z - .024), '#24262b', .4, .4); }
+  // 앞갈래
+  const O = STEER; for (const s of [-1, 1]) { m(tube(v(s * .062, .82 - O.y, .442 - O.z), v(s * .062, .6 - O.y, .535 - O.z), .0175), '#c9a24a', .85, .2); m(tube(v(s * .062, .63 - O.y, .522 - O.z), v(s * .062, WR - O.y, AX.z - O.z), .024, .021), '#15161a', .5, .35); }
+  m(box(.16, .05, .06, 0, .82 - O.y, .445 - O.z, -.36), '#15161a', .5, .35); m(curve([v(-.062, .66 - O.y, .52 - O.z), v(0, .76 - O.y, .51 - O.z), v(.062, .66 - O.y, .52 - O.z)], .014, 10, 6), '#15161a', .5, .35);
+  return mergeGeometries(p);
+}
+function helmet(col) {
+  const s = new THREE.SphereGeometry(.142, 26, 18), a = s.attributes.position; for (let i = 0; i < a.count; i++) { let x = a.getX(i), y = a.getY(i), z = a.getZ(i); const f = y < -.03 ? 1 : 0; y = Math.max(y, z > .02 ? -.02 : -.085); const r = 1 + .035 * Math.max(0, Math.cos(x * 62)) * (y > .02 ? 1 : 0); a.setXYZ(i, x * .86 * r, y * .95 * r, z * 1.12 * r - (f && z < 0 ? .01 : 0)); } s.computeVertexNormals();
+  const p = [paint(s, col, .05, .28), paint(box(.17, .012, .085, 0, .045, .165, -.22), '#131417', 0, .5), paint(new THREE.TorusGeometry(.105, .024, 8, 22, Math.PI).rotateX(Math.PI / 2).scale(1, 1.15, .95).translate(0, -.035, .035), '#131417', 0, .6), paint(sph(.1, 0, -.035, .045, .92, .42, 1.06, 18), '#2a1c08', .9, .1)];
+  for (const x of [-.06, 0, .06]) for (const z of [-.06, .03]) p.push(paint(sph(.02, x, .118 - Math.abs(x) * .35, z, .5, .35, 1.6, 8), '#0c0d0f', 0, .8)); return mergeGeometries(p);
+}
+let parts; const blobT = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(0,0,0,.9)'); q.addColorStop(.5, 'rgba(0,0,0,.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+export function makeRider(src, look, mine) {
+  parts ||= { wheel: wheel(), blob: new THREE.MeshBasicMaterial({ map: blobT(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }) };
+  const g = new THREE.Group(), man = cloneSkin(src), b = {}, put = (geo, o) => { const m = new THREE.Mesh(geo, partMat); m.castShadow = true; m.receiveShadow = mine; o.add(m); return m; };
+  man.scale.setScalar(.98); g.add(man); man.traverse(o => { if (/^Bip01/.test(o.name)) b[o.name.replace(/^Bip01[ _]/, '').replace(/[ _]/g, '_')] = o; }); g.updateMatrixWorld(true);
+  const C = k => new THREE.Color(look[k]), cut = { value: 0 }, top = b.Neck.getWorldPosition(v(0, 0, 0)).y + .0;
+  man.traverse(o => { // 옷 색: 윗옷, 바지, 장갑, 신발을 몸 자리로 나눠 칠한다
+    if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = true; o.geometry = o.geometry.clone(); o.skeleton?.update(); const A = o.geometry.attributes.position, n = A.count, p = v(0, 0, 0), part = new Float32Array(n * 4), by = new Float32Array(n), J = o.geometry.attributes.skinIndex, W = o.geometry.attributes.skinWeight;
+    for (let i = 0; i < n; i++) { o.getVertexPosition(i, p).applyMatrix4(o.matrixWorld); let hand = 0, leg = 0, foot = 0, head = 0, arm = 0; if (J) for (let k = 0; k < 4; k++) { const nm = o.skeleton.bones[J.getComponent(i, k)]?.name || '', w = W.getComponent(i, k); if (/Hand|Finger/.test(nm)) hand += w; else if (/UpperArm|Forearm/.test(nm)) arm += w; else if (/Thigh|Calf/.test(nm)) leg += w; else if (/Foot|Toe/.test(nm)) foot += w; else if (/Head|Neck|Eye|Lip|Jaw|Cheek|Mouth|Nose|brow|Cani|Mass|Tongue/.test(nm)) head += w; } part.set([hand, foot, head, arm], i * 4); by[i] = p.y; }
+    o.geometry.setAttribute('pt', new THREE.BufferAttribute(part, 4)); o.geometry.setAttribute('by', new THREE.BufferAttribute(by, 1)); const m = o.material = o.material.clone(); m.metalness = 0; m.roughness = .85; m.side = THREE.DoubleSide; m.envMapIntensity = .8;
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, { uCut: cut, cT: { value: C('top') }, cL: { value: C('legs') }, cH: { value: C('glove') } }); s.vertexShader = 'attribute vec4 pt;attribute float by;varying vec4 vP;varying float vO;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvP=pt;vO=by;'); s.fragmentShader = 'uniform float uCut;uniform vec3 cT,cL,cH;varying vec4 vP;varying float vO;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      if(uCut>.5&&vP.x<.2&&vP.y<.2&&(vP.z>.4||vP.w<.5&&vO>.93))discard; float lu=dot(diffuseColor.rgb,vec3(.3,.59,.11));float fold=clamp(.62+lu*.9,.55,1.25);
+      if(vP.z<.5){if(vP.x>.5)diffuseColor.rgb=cH*(.8+.4*lu);else if(vP.y>.5)diffuseColor.rgb=vec3(.03)+.05*lu;else if(vP.w>.4||vO>.95)diffuseColor.rgb=cT*fold;else diffuseColor.rgb=cL*fold;}`); };
+  });
+  const bind = {}; for (const k in b) bind[k] = [b[k].quaternion.clone(), b[k].position.clone()]; const rest = man.position.clone();
+  put(frame(look.bike), g); const bar = new THREE.Group(); bar.position.copy(STEER); g.add(bar); const turner = new THREE.Group(); bar.add(turner); put(bars(mine), turner);
+  const fw = put(parts.wheel, turner), bw = put(parts.wheel, g); fw.position.copy(AX).sub(STEER); bw.position.copy(BX); const hat = put(helmet(look.helmet), g);
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(.95, 2.1).rotateX(-Math.PI / 2), parts.blob); blob.renderOrder = 1;
+  // ── 관절 ──
+  const loc = (n, o) => g.worldToLocal(b[n].getWorldPosition(o || v(0, 0, 0)));
+  const turn = (n, ax, a) => { const o = b[n]; q1.setFromAxisAngle(ax, a); g.getWorldQuaternion(q3); q1.premultiply(q3).multiply(q4.copy(q3).invert()); o.parent.getWorldQuaternion(q2); o.quaternion.premultiply(q4.copy(q2).invert().multiply(q1).multiply(q2)); o.updateMatrixWorld(true); };
+  const aim = (n, child, d) => { const a = loc(n), c = loc(child).sub(a).normalize(), q = q4.clone().setFromUnitVectors(c, d.clone().normalize()), ax = v(q.x, q.y, q.z), l = ax.length(); if (l > 1e-5) turn(n, ax.multiplyScalar(1 / l), 2 * Math.atan2(l, q.w)); };
+  const len = (p, q) => loc(p).distanceTo(loc(q)), AL = [len('R_UpperArm', 'R_Forearm'), len('R_Forearm', 'R_Hand')], LL = [len('R_Thigh', 'R_Calf'), len('R_Calf', 'R_Foot')];
+  const reach = (a, m, e, [l1, l2], to, hint) => { const r = to.clone().sub(loc(a)), d = clamp(r.length(), .1, (l1 + l2) * .998); r.normalize(); const c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), pl = hint.clone().addScaledVector(r, -hint.dot(r)).normalize(); aim(a, m, r.clone().multiplyScalar(c).addScaledVector(pl, Math.sqrt(1 - c * c))); aim(m, e, to.clone().sub(loc(m))); };
+  let last = [9, 9, 9]; // 조향, 웅크림, 몸 기울기
+  function pose(st, cr, ln, force) {
+    if (!force && Math.abs(st - last[0]) < .008 && Math.abs(cr - last[1]) < .012 && Math.abs(ln - last[2]) < .01) return; last = [st, cr, ln];
+    turner.rotation.set(0, -st, 0); for (const k in bind) { b[k].quaternion.copy(bind[k][0]); } man.position.copy(rest); g.updateMatrixWorld(true);
+    const hip = v(-ln * .12, 1.06 - cr * .17, -.4 - cr * .1); turn('Pelvis', X, .62 + cr * .16); man.position.add(hip.clone().sub(loc('Pelvis'))); g.updateMatrixWorld(true); turn('Spine', X, .22 + cr * .1); turn('Spine1', X, .14); turn('Spine2', X, .05); turn('Spine1', v(0, 0, 1), ln * .12); turn('Neck', X, -.35 - cr * .12); turn('Head', X, -.5 - cr * .15); turn('Head', UP, -st * .7);
+    for (const [s, e] of [['L', 1], ['R', -1]]) {
+      const h = g.worldToLocal(turner.localToWorld(v(e * .305, .118, .006))); reach(s + '_UpperArm', s + '_Forearm', s + '_Hand', AL, h.clone().add(v(e * .012, .012, -.062)), v(e * .55, -.95, -.35)); aim(s + '_Hand', s + '_Finger2', v(-e * .05, -.38, 1));
+      { const a = loc(s + '_Finger1').sub(loc(s + '_Finger4')).normalize(), f = loc(s + '_Finger2').sub(loc(s + '_Hand')).normalize(), want = v(-e, .0, 0).addScaledVector(f, e * f.x).normalize(), c = v(0, 0, 0).crossVectors(a, want); turn(s + '_Hand', f, Math.atan2(c.dot(f), a.dot(want))); } // 손등이 위로 오게
+      for (const k in b) if (k.startsWith(s + '_Finger')) { const i = k.slice(8), t = i[0] === '0'; q1.setFromAxisAngle(v(0, 0, 1), t ? -.35 : i.length === 1 ? (i === '1' ? .45 : .95) : (i[0] === '1' ? .75 : 1.2)); b[k].quaternion.copy(bind[k][0]).multiply(q1); }
+      reach(s + '_Thigh', s + '_Calf', s + '_Foot', LL, v(e * .145, BB.y + .115, BB.z + (e < 0 ? .17 : -.17) - .075), v(e * .55, .1, 1)); aim(s + '_Foot', s + '_Toe0', v(e * .12, -.42, 1));
+    }
+    g.updateMatrixWorld(true); loc('Head', hat.position); const hq = b.Head.getWorldQuaternion(q2).premultiply(g.getWorldQuaternion(q1).invert()); hat.position.add(v(0, .085, .035)); hat.rotation.set(.12, -st * .7, 0);
+  }
+  pose(0, 0, 0, true);
+  return { g, hat, blob, pose, cut, spin(d) { const a = d / WR; fw.rotation.x += a; bw.rotation.x += a; }, head(on) { hat.visible = on; cut.value = on ? 0 : 1; } };
+}
