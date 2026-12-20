@@ -45,7 +45,7 @@ h1{margin:0;font-size:clamp(72px,24vw,132px);line-height:.95;font-weight:900;let
 #load p{position:absolute;top:55%;padding:0 24px;text-align:center;font-size:17px}
 @media (orientation:landscape) and (max-height:560px){#top,#end{padding-top:24px}h1{font-size:72px}#rank{font-size:40px}#spd{font-size:36px}#go{left:auto;right:calc(env(safe-area-inset-right) + 26px);margin:0}}
 .pick{display:flex;flex-direction:column;gap:12px;align-items:center;pointer-events:auto;width:100%}
-#maps{display:flex;gap:8px;overflow-x:auto;width:calc(100% + 52px);margin:0 -26px;padding:2px 26px;scroll-snap-type:x mandatory;scrollbar-width:none}
+#maps{display:flex;justify-content:safe center;gap:8px;overflow-x:auto;width:calc(100% + 52px);margin:0 -26px;padding:2px 26px;scroll-snap-type:x mandatory;scrollbar-width:none}
 #maps::-webkit-scrollbar{display:none}
 .map{flex:0 0 auto;scroll-snap-align:center;min-width:92px;border:2px solid rgba(255,255,255,.28);border-radius:14px;padding:11px 14px 9px;background:rgba(8,14,26,.55);color:#fff;font:inherit;text-align:left;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 .map b{display:block;font-size:19px;font-weight:800;letter-spacing:-.03em;white-space:nowrap}

@@ -138,7 +138,7 @@ function go() { if (state === 'load') return; snd.start(); if (matchMedia('(poin
 $('#start').onclick = go; $('#again').onclick = go;
 // ── 맵 고르기 ──
 const pick = $('#maps'), seg = $('#diff'), names = ['쉬움', '보통', '어려움'];
-const showPick = () => { pick.innerHTML = ''; for (const m of MAPS) { const b = document.createElement('button'); b.className = 'map' + (m.id === mapId ? ' on' : ''); b.innerHTML = `<b>${m.name}</b><i>${'●'.repeat(m.stars)}${'○'.repeat(3 - m.stars)}</i>`; b.onclick = () => { if (m.id !== mapId && state === 'menu') loadMap(m.id); }; pick.append(b); }
+const showPick = () => { pick.innerHTML = ''; for (const m of MAPS) { const b = document.createElement('button'); b.className = 'map' + (m.id === mapId ? ' on' : ''); b.innerHTML = `<b>${m.name}</b><i>${'●'.repeat(m.stars)}${'○'.repeat(3 - m.stars)}</i>`; b.onclick = () => { if (m.id !== mapId && state === 'menu') loadMap(m.id); }; pick.append(b); if (m.id === mapId) requestAnimationFrame(() => pick.scrollLeft = b.offsetLeft - (pick.clientWidth - b.offsetWidth) / 2); }
   seg.innerHTML = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; if (i === diff) b.className = 'on'; b.onclick = () => { diff = i; D = DIFF[i]; localStorage.setItem('naerimak-diff', i); best = +localStorage.getItem(bestKey()) || 0; showPick(); }; seg.append(b); }); };
 const shared = new Set();
 async function loadMap(id, first) {
