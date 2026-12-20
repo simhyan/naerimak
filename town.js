@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import * as K from './track.js';
 import { v, UP, fogU } from './kit.js';
-const { mix, ss, clamp, ns, fbm, Z, L, FINISH, pos, left, right, ground, base } = K;
+const { mix, ss, clamp, ns, fbm, Z, pos, left, right, ground, base } = K;
 
 export function makeTown(k, g) {
+  const { L, FINISH } = K;
   const { T, add, tri, flat, ribbon, Pile, frameAt, along, inst, people, lamps, bill, an } = k, R = K.rnd(4242), rr = (a, b) => a + (b - a) * R(), glow = [], haze = [];
   const s0 = Z.t2e - 3, WARM = [1, .41, .05], lamp = (p, q = 3.4, c = WARM, r = 1) => { lamps.push({ p, k: q, c }); if (r) glow.push([p, r]); };
   const stone = tri({ c: T.rock_c, n: T.rock_n, k: .42, night: 1, rough: .85, hue: .22 }), plaster = tri({ c: T.plaster_c, n: T.stucco_n, k: .5, bump: .7, night: 1, hue: .6 }), roofM = tri({ c: T.cobble_c, n: T.cobble_n, k: .42, bump: .8, night: 1, rough: .7, hue: 0 }), hillM = tri({ c: T.jungle_c, n: T.jungle_n, k: .06, bump: 1.3, night: 1, rough: 1 });

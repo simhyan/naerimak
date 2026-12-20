@@ -1,17 +1,50 @@
-// 첫째 눈 산, 둘째 폭포 절벽. 밤 도시는 town.js
+// 세 고개: 눈 산 → 굴 → 폭포 절벽 → 굴 → 밤 도시. 밤 도시는 town.js
 import * as THREE from 'three';
 import * as K from './track.js';
-import { makeKit, v, fogU } from './kit.js';
+import { v, fogU } from './kit.js';
 import { makeTown } from './town.js';
 const { mix, ss, clamp, ns, fbm, Z, pos, left, right, ground, base } = K;
+const C = (r, g, b) => new THREE.Color(r, g, b);
+const ZZ = { t1: 880, t1e: 964, t2: 1700, t2e: 1784, crack: 1236, cracke: 1304, fall: 1345 };
+export const def = {
+  id: 'classic', L: 2720, finish: 2600, Z: ZZ,
+  turn: [[250, 0], [300, .42], [355, -.42], [540, 0], [590, -.45], [645, .45], [800, 0], [880, -.15], [964, -.8], [1030, 0], [1080, -.4], [1135, .48], [1182, -.42], [1236, .3], [1304, .05], [1400, .14], [1450, -.5], [1508, .6], [1566, -.55], [1625, .4], [1700, 0], [1784, -.75], [1850, 0], [1905, .7], [1955, -.75], [2030, .6], [2085, -.65], [2150, .7], [2215, -.6], [2300, .7], [2350, -.45], [2420, .25], [9999, 0]],
+  grade: [[22, -.03], [60, -.36], [160, -.27], [300, -.3], [420, -.26], [560, -.3], [680, -.26], [790, -.31], [880, -.17], [964, -.16], [1100, -.23], [1236, -.27], [1304, -.3], [1440, -.31], [1560, -.22], [1700, -.2], [1784, -.12], [1900, -.15], [2000, -.12], [2110, -.17], [2230, -.12], [2262, -.36], [2400, -.12], [2560, -.1], [9999, -.015]],
+  wl: [[860, 8.5], [964, 3.3], [1236, 2.5], [1304, 1.55], [1430, 2.5], [1700, 2.6], [1784, 3.1], [2520, 3], [9999, 4.6]],
+  wr: [[860, 8.5], [964, 3.3], [1236, 3], [1304, 1.55], [1430, 3.1], [1700, 3], [1784, 3.1], [2520, 3], [9999, 4.6]],
+  ramps: [{ s: 178, len: 22, h: 4.6, w: 3.6, u: 0 }, { s: 425, len: 26, h: 6.6, w: 3.6, u: 0 }, { s: 690, len: 30, h: 8.8, w: 4.2, u: 0 }],
+  ledges: [[1092, 11, 1.25], [1392, 12, 1.6], [1512, 11, 1.3]], humps: [[1938, 9, 1.0], [2122, 10, 1.25], [2392, 10, 1.1]],
+  bump(s, u) {
+    let y = 0;
+    if (s < ZZ.t1e) { const k = 1 - ss(ZZ.t1 - 30, ZZ.t1, s); y += k * (fbm(s * .06, u * .12, 2) * .25); }
+    if (s > ZZ.t1e - 20 && s < ZZ.t2 + 20) { const k = ss(ZZ.t1e - 20, ZZ.t1e + 10, s) * (1 - ss(ZZ.t2 - 10, ZZ.t2 + 20, s)); y += k * (-.045 * u + fbm(s * .13, u * .3, 3) * .34 - .12); }
+    if (s > 2236 && s < 2258) { const t = (s - 2236) / 2; y += (.5 - (t - Math.floor(t))) * .34; } // 낮은 계단
+    return y;
+  },
+  open: s => s > ZZ.t1e + 8 && s < ZZ.t2 - 12 && !(s > ZZ.crack - 6 && s < ZZ.cracke + 4),
+  // 구간마다 하늘과 빛, 바닥. blend는 다음 구간으로 넘어가는 자리(굴 안)
+  parts: [
+    { to: 920, blend: [ZZ.t1 + 22, ZZ.t1e - 26], free: 1, dust: [.92, .95, 1], da: .55, rate: 46, bob: .55, snd: 0,
+      look: { top: C(.006, .075, .32), mid: C(.05, .25, .68), hor: C(.42, .66, .92), fog: C(.45, .64, .9), fd: .00021, hs: C(.42, .62, 1), hg: C(.75, .82, .95), hi: 1.25, sun: C(1, .95, .86), si: 3.5, dir: v(.72, .5, -.28), cloud: .0, star: 0, ex: .82, env: .9 } },
+    { to: 1740, blend: [ZZ.t2 + 22, ZZ.t2e - 26], dust: [.62, .40, .26], da: .34, rate: 22, bob: 1, snd: 1, amb: .12,
+      look: { top: C(.07, .2, .48), mid: C(.3, .48, .72), hor: C(.72, .8, .86), fog: C(.50, .56, .58), fd: .0008, hs: C(.66, .78, .95), hg: C(.55, .34, .22), hi: 1.15, sun: C(1, .83, .62), si: 3.0, dir: v(.55, .7, .25), cloud: .75, star: 0, ex: .74, env: .7 } },
+    { night: 1, dust: [.5, .16, .05], da: .12, rate: 22, bob: 1.15, snd: 2,
+      look: { top: C(.002, .006, .05), mid: C(.005, .018, .13), hor: C(.02, .05, .24), fog: C(.012, .025, .12), fd: .0010, hs: C(.09, .2, .5), hg: C(.24, .13, .05), hi: .7, sun: C(.45, .6, 1), si: .5, dir: v(.35, .62, .7), cloud: .45, star: 1, ex: 1.12, env: 1 } }],
+  tunnels: [[ZZ.t1, ZZ.t1e], [ZZ.t2, ZZ.t2e]],
+  dark: s => ss(ZZ.crack - 2, ZZ.crack + 10, s) * (1 - ss(ZZ.cracke - 8, ZZ.cracke + 3, s)) * .75,
+  dn: s => ss(ZZ.t1e, ZZ.t1e + 50, s) * (1 - ss(ZZ.t2 - 50, ZZ.t2, s)),
+  water: s => Math.exp(-(((s - ZZ.fall) / 30) ** 2)) * (s > ZZ.cracke ? 1 : .2),
+  warm: [700, 870, 915, 1000, 1250, 1340, 1690, 1737, 1745, 1800, 1900, 2240, 2560],
+};
 
-export async function makeWorld(renderer, scene, tick) {
-  const [k, alps] = await Promise.all([makeKit(renderer, tick), fetch('a/alps.bin').then(r => r.arrayBuffer()).then(b => new Uint16Array(b))]);
+export async function build(k, scene, tick) {
+  const alps = await fetch('a/alps.bin').then(r => r.arrayBuffer()).then(b => new Uint16Array(b));
   const G = [0, 1, 2].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), Tn = [0, 1].map(() => { const g = new THREE.Group(); scene.add(g); return g; });
   const R = K.rnd(77), rr = (a, b) => a + (b - a) * R(), stones = [k.blob(6, .38, 3), k.blob(6, .42, 11)];
   snowHill(k, G[0], alps, stones, rr, R); tick(); cliff(k, G[1], stones, rr, R); tick(); makeTown(k, G[2]); tick();
   k.bore(Tn[0], Z.t1 - 2, Z.t1e, [.9, 1, 1.2], [1.7, 1.0, .66]); k.bore(Tn[1], Z.t2 - 2, Z.t2e, [1.3, .8, .5], [2.2, .85, .28]);
-  return { G, Tn, T: k.T, time: k.time, lamps: k.lamps };
+  // 언제 보이나: [묶음, 여기부터, 여기까지]
+  return { vis: [[G[0], -1e9, Z.t1 + 46], [Tn[0], Z.t1 - 420, Z.t1e + 12], [G[1], Z.t1 + 26, 1744], [Tn[1], Z.t2 - 300, Z.t2e + 12], [G[2], 1738, 1e9]] };
 }
 
 function snowHill(k, g, alps, stones, rr, R) {
