@@ -16,5 +16,6 @@ export const MAPS = [
 ];
 export const CIRCUITS = [
   { id: 'sol', name: '솔숲 서킷', stars: 3, load: () => import('./maps/circuit/sol.js') },
+  { id: 'danpung', name: '단풍 계곡', stars: 4, load: () => import('./maps/circuit/danpung.js') },
 ];
 export const GAMES = [{ id: 'bike', name: '자전거', page: './' }, { id: 'circuit', name: '서킷', page: 'race.html' }];
