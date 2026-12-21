@@ -1,5 +1,5 @@
 // 소리: 관중은 실제 녹음, 부딪는 소리는 CC0 녹음, 바람·바퀴·폭포는 잡음을 깎아 만든다
-let A = null, out, B = {}, wind, roll, fall, buzz, hum, on = true, cries = [], raw = null;
+let A = null, out, B = {}, wind, roll, fall, grit, buzz, hum, on = true, cries = [], raw = null;
 const CH = { roar: [[.1, 9.69], [9.95, 8.49], [18.6, 8.69]], cheer: [[27.45, 5.49], [33.1, 5.79], [39.05, 5.39]], small: [[44.6, 3.29], [48.05, 3.79], [52, 3.24]] };
 export const load = () => raw ||= Promise.all(['cheers.m4a', 'bump1.wav', 'bump2.wav', 'crash.wav'].map(n => fetch('a/' + n).then(r => r.arrayBuffer()).then(b => [n.split('.')[0], b]).catch(() => null)));
 export function start() {
@@ -8,16 +8,16 @@ export function start() {
   load().then(l => l.forEach(e => e && A.decodeAudioData(e[1].slice(0), b => B[e[0]] = b, () => { })));
   const n = A.createBuffer(1, A.sampleRate * 3, A.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type, f, q) => { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = n; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(0, Math.random() * 2); return { b, g }; };
-  wind = loop('bandpass', 400, .5); hum = loop('lowpass', 160, .4); roll = loop('bandpass', 180, .9); fall = loop('lowpass', 900, .3);
+  wind = loop('bandpass', 400, .5); hum = loop('lowpass', 160, .4); roll = loop('bandpass', 180, .9); fall = loop('lowpass', 900, .3); grit = loop('bandpass', 1900, .6); // 자갈 긁는 소리
   const tick = A.createBuffer(1, A.sampleRate, A.sampleRate), t = tick.getChannelData(0); for (let k = 0; k < 24; k++) for (let i = 0; i < 180; i++) t[(k * A.sampleRate / 24 | 0) + i] = (Math.random() * 2 - 1) * Math.exp(-i / 22) * (k % 2 ? 1 : .8); // 뒷바퀴 딸깍이
   const s = A.createBufferSource(), h = A.createBiquadFilter(); s.buffer = tick; s.loop = true; h.type = 'highpass'; h.frequency.value = 2600; buzz = { s, g: A.createGain() }; buzz.g.gain.value = 0; s.connect(h).connect(buzz.g).connect(out); s.start();
 }
 export const mute = v => { on = !v; if (A) out.gain.setTargetAtTime(on ? .7 : 0, A.currentTime, .05); };
 export const pause = v => { if (A) v ? A.suspend() : A.resume(); };
 const set = (p, v, t = .08) => p.setTargetAtTime(v, A.currentTime, t);
-export function run({ v, air, zone, boost, water, dark, steer }) {
+export function run({ v, air, zone, boost, water, dark, steer, rough = 0 }) {
   if (!A) return; const k = Math.min(1.35, v / 30); set(wind.b.frequency, 320 + k * k * 1300 + (boost ? 350 : 0)); set(wind.g.gain, (k * k * .34 + (boost ? .12 : 0)) * (air ? 1.35 : 1) * (dark ? .75 : 1)); set(hum.g.gain, k * k * .55);
-  const g = [[900, .10, .5], [210, .34, 1.1], [320, .30, 1.4], [520, .30, 2.4], [150, .30, .8]][zone] || [210, .34, 1.1]; set(roll.b.frequency, g[0] * (.5 + k * .8)); set(roll.g.gain, air ? 0 : g[1] * k * (1 + Math.abs(steer) * .5), .04); roll.b.Q.value = g[2]; set(fall.g.gain, water * .6, .2); buzz.s.playbackRate.value = .5 + k * 1.9; set(buzz.g.gain, (air ? .16 : boost ? 0 : .045) * Math.min(1, k * 2));
+  const g = [[900, .10, .5], [210, .34, 1.1], [320, .30, 1.4], [520, .30, 2.4], [150, .30, .8]][zone] || [210, .34, 1.1]; set(roll.b.frequency, g[0] * (.5 + k * .8)); set(roll.g.gain, air ? 0 : g[1] * k * (1 + Math.abs(steer) * .5 + rough * 1.6), .04); set(grit.b.frequency, 1300 + k * 1200); set(grit.g.gain, air ? 0 : rough * Math.min(1, k * 1.5) * .55, .04); roll.b.Q.value = g[2]; set(fall.g.gain, water * .6, .2); buzz.s.playbackRate.value = .5 + k * 1.9; set(buzz.g.gain, (air ? .16 : boost ? 0 : .045) * Math.min(1, k * 2));
 }
 export function play(n, g = 1, rate = 1) { if (!A || !B[n]) return; const s = A.createBufferSource(), q = A.createGain(); s.buffer = B[n]; s.playbackRate.value = rate * (.95 + Math.random() * .1); q.gain.value = g; s.connect(q).connect(out); s.start(); }
 export function thump(g = 1) { if (!A) return; const t = A.currentTime, o = A.createOscillator(), q = A.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(38, t + .16); q.gain.setValueAtTime(g, t); q.gain.exponentialRampToValueAtTime(.001, t + .28); o.connect(q).connect(out); o.start(t); o.stop(t + .3); }

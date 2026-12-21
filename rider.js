@@ -55,7 +55,7 @@ let parts; const blobT = () => { const c = document.createElement('canvas'); c.w
 export function makeRider(src, look, mine) {
   parts ||= { wheel: wheel(), blob: new THREE.MeshBasicMaterial({ map: blobT(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }) };
   const g = new THREE.Group(), man = cloneSkin(src), b = {}, put = (geo, o) => { const m = new THREE.Mesh(geo, partMat); m.castShadow = true; m.receiveShadow = mine; o.add(m); return m; };
-  man.scale.setScalar(.98); g.add(man); man.traverse(o => { if (/^Bip01/.test(o.name)) b[o.name.replace(/^Bip01[ _]/, '').replace(/[ _]/g, '_')] = o; }); g.updateMatrixWorld(true);
+  const body = new THREE.Group(); g.add(body); man.scale.setScalar(.98); body.add(man); man.traverse(o => { if (/^Bip01/.test(o.name)) b[o.name.replace(/^Bip01[ _]/, '').replace(/[ _]/g, '_')] = o; }); g.updateMatrixWorld(true);
   const C = k => new THREE.Color(look[k]), cut = { value: 0 }, top = b.Neck.getWorldPosition(v(0, 0, 0)).y + .0;
   man.traverse(o => { // 옷 색: 윗옷, 바지, 장갑, 신발을 몸 자리로 나눠 칠한다
     if (!o.isMesh) return; o.frustumCulled = false; o.castShadow = true; o.geometry = o.geometry.clone(); o.skeleton?.update(); const A = o.geometry.attributes.position, n = A.count, p = v(0, 0, 0), part = new Float32Array(n * 4), by = new Float32Array(n), J = o.geometry.attributes.skinIndex, W = o.geometry.attributes.skinWeight;
@@ -67,27 +67,61 @@ export function makeRider(src, look, mine) {
   });
   const bind = {}; for (const k in b) bind[k] = [b[k].quaternion.clone(), b[k].position.clone()]; const rest = man.position.clone();
   put(frame(look.bike), g); const bar = new THREE.Group(); bar.position.copy(STEER); g.add(bar); const turner = new THREE.Group(); bar.add(turner); put(bars(mine), turner);
-  const fw = put(parts.wheel, turner), bw = put(parts.wheel, g); fw.position.copy(AX).sub(STEER); bw.position.copy(BX); const hat = put(helmet(look.helmet), g);
+  const fw = put(parts.wheel, turner), bw = put(parts.wheel, g); fw.position.copy(AX).sub(STEER); bw.position.copy(BX); const hat = put(helmet(look.helmet), body);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(.95, 2.1).rotateX(-Math.PI / 2), parts.blob); blob.renderOrder = 1;
   // ── 관절 ──
-  const loc = (n, o) => g.worldToLocal(b[n].getWorldPosition(o || v(0, 0, 0)));
-  const turn = (n, ax, a) => { const o = b[n]; q1.setFromAxisAngle(ax, a); g.getWorldQuaternion(q3); q1.premultiply(q3).multiply(q4.copy(q3).invert()); o.parent.getWorldQuaternion(q2); o.quaternion.premultiply(q4.copy(q2).invert().multiply(q1).multiply(q2)); o.updateMatrixWorld(true); };
+  const loc = (n, o) => body.worldToLocal(b[n].getWorldPosition(o || v(0, 0, 0)));
+  const turn = (n, ax, a) => { const o = b[n]; q1.setFromAxisAngle(ax, a); body.getWorldQuaternion(q3); q1.premultiply(q3).multiply(q4.copy(q3).invert()); o.parent.getWorldQuaternion(q2); o.quaternion.premultiply(q4.copy(q2).invert().multiply(q1).multiply(q2)); o.updateMatrixWorld(true); };
   const aim = (n, child, d) => { const a = loc(n), c = loc(child).sub(a).normalize(), q = q4.clone().setFromUnitVectors(c, d.clone().normalize()), ax = v(q.x, q.y, q.z), l = ax.length(); if (l > 1e-5) turn(n, ax.multiplyScalar(1 / l), 2 * Math.atan2(l, q.w)); };
   const len = (p, q) => loc(p).distanceTo(loc(q)), AL = [len('R_UpperArm', 'R_Forearm'), len('R_Forearm', 'R_Hand')], LL = [len('R_Thigh', 'R_Calf'), len('R_Calf', 'R_Foot')];
   const reach = (a, m, e, [l1, l2], to, hint) => { const r = to.clone().sub(loc(a)), d = clamp(r.length(), .1, (l1 + l2) * .998); r.normalize(); const c = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1), pl = hint.clone().addScaledVector(r, -hint.dot(r)).normalize(); aim(a, m, r.clone().multiplyScalar(c).addScaledVector(pl, Math.sqrt(1 - c * c))); aim(m, e, to.clone().sub(loc(m))); };
   let last = [9, 9, 9]; // 조향, 웅크림, 몸 기울기
+  function reset() {
+    for (const k in bind) b[k].quaternion.copy(bind[k][0]);
+    man.position.copy(rest); g.updateMatrixWorld(true);
+  }
   function pose(st, cr, ln, force) {
     if (!force && Math.abs(st - last[0]) < .008 && Math.abs(cr - last[1]) < .012 && Math.abs(ln - last[2]) < .01) return; last = [st, cr, ln];
-    turner.rotation.set(0, -st, 0); for (const k in bind) { b[k].quaternion.copy(bind[k][0]); } man.position.copy(rest); g.updateMatrixWorld(true);
+    turner.rotation.set(0, -st, 0); reset();
     const hip = v(-ln * .12, 1.06 - cr * .17, -.4 - cr * .1); turn('Pelvis', X, .62 + cr * .16); man.position.add(hip.clone().sub(loc('Pelvis'))); g.updateMatrixWorld(true); turn('Spine', X, .22 + cr * .1); turn('Spine1', X, .14); turn('Spine2', X, .05); turn('Spine1', v(0, 0, 1), ln * .12); turn('Neck', X, -.35 - cr * .12); turn('Head', X, -.5 - cr * .15); turn('Head', UP, -st * .7);
     for (const [s, e] of [['L', 1], ['R', -1]]) {
-      const h = g.worldToLocal(turner.localToWorld(v(e * .305, .118, .006))); reach(s + '_UpperArm', s + '_Forearm', s + '_Hand', AL, h.clone().add(v(e * .012, .012, -.062)), v(e * .55, -.95, -.35)); aim(s + '_Hand', s + '_Finger2', v(-e * .05, -.38, 1));
+      const h = body.worldToLocal(turner.localToWorld(v(e * .305, .118, .006))); reach(s + '_UpperArm', s + '_Forearm', s + '_Hand', AL, h.clone().add(v(e * .012, .012, -.062)), v(e * .55, -.95, -.35)); aim(s + '_Hand', s + '_Finger2', v(-e * .05, -.38, 1));
       { const a = loc(s + '_Finger1').sub(loc(s + '_Finger4')).normalize(), f = loc(s + '_Finger2').sub(loc(s + '_Hand')).normalize(), want = v(-e, .0, 0).addScaledVector(f, e * f.x).normalize(), c = v(0, 0, 0).crossVectors(a, want); turn(s + '_Hand', f, Math.atan2(c.dot(f), a.dot(want))); } // 손등이 위로 오게
       for (const k in b) if (k.startsWith(s + '_Finger')) { const i = k.slice(8), t = i[0] === '0'; q1.setFromAxisAngle(v(0, 0, 1), t ? -.35 : i.length === 1 ? (i === '1' ? .45 : .95) : (i[0] === '1' ? .75 : 1.2)); b[k].quaternion.copy(bind[k][0]).multiply(q1); }
       reach(s + '_Thigh', s + '_Calf', s + '_Foot', LL, v(e * .145, BB.y + .115, BB.z + (e < 0 ? .17 : -.17) - .075), v(e * .55, .1, 1)); aim(s + '_Foot', s + '_Toe0', v(e * .12, -.42, 1));
     }
-    g.updateMatrixWorld(true); loc('Head', hat.position); const hq = b.Head.getWorldQuaternion(q2).premultiply(g.getWorldQuaternion(q1).invert()); hat.position.add(v(0, .085, .035)); hat.rotation.set(.12, -st * .7, 0);
+    g.updateMatrixWorld(true); loc('Head', hat.position); hat.position.add(v(0, .085, .035)); hat.rotation.set(.12, -st * .7, 0);
   }
+  // 충돌 자세는 골반을 고정하고, 누울 때만 몸 전체를 뒤로 눕힌다
+  const headRest = b.Head.getWorldQuaternion(new Q4()).invert();
+  function crash(t, down) {
+    last = [Infinity, Infinity, Infinity]; reset();
+    const curl = down ? 0 : .12 + .34 * Math.sin(5 * t);
+    turn('Spine', X, curl * .45); turn('Spine1', X, curl * .35); turn('Spine2', X, curl * .2);
+    turn('Neck', X, down ? .04 : .21); turn('Head', X, down ? .03 : .16 + .09 * Math.cos(6 * t));
+    turn('Head', UP, down ? .38 : .23 * Math.sin(4 * t));
+    for (const e of [-1, 1]) {
+      const s = e > 0 ? 'L_' : 'R_', a = 6 * t + e * 1.4, k = Math.sin(5 * t + e * 1.6);
+      // 팔꿈치는 앞쪽으로 접고 무릎은 발보다 앞으로
+      const y = down ? -.55 + e * .45 : .95 * Math.sin(a), z = down ? -.09 : .2 + .65 * Math.cos(a);
+      aim(s + 'UpperArm', s + 'Forearm', v(e * .82, y, z));
+      aim(s + 'Forearm', s + 'Hand', down ? v(e, y + .6, -.07) : v(e * (.66 - .35 * z), y + .22, z + .86));
+      const spread = down ? .32 + e * .14 : .45 + .13 * k;
+      const thigh = down ? .26 + e * .17 : .72 + .48 * k, calf = down ? -thigh - .13 : -.53 + .32 * k;
+      aim(s + 'Thigh', s + 'Calf', v(e * spread, -Math.cos(thigh), Math.sin(thigh)));
+      aim(s + 'Calf', s + 'Foot', v(e * spread, -Math.cos(calf), Math.sin(calf)));
+      aim(s + 'Foot', s + 'Toe0', v(e * .42, Math.sin(calf - .55), Math.cos(calf - .55)));
+    }
+    if (down) turn('Pelvis', X, -Math.PI / 2);
+    man.position.add(v(0, down ? .15 : 1, 0).sub(loc('Pelvis')));
+    man.updateMatrixWorld(true);
+    // 바인드 자세에서 머리가 돌아간 만큼 헬멧도 회전
+    hat.quaternion.copy(body.getWorldQuaternion(q1)).invert().multiply(b.Head.getWorldQuaternion(q2)).multiply(headRest);
+    loc('Head', hat.position).add(v(0, .085, .035).applyQuaternion(hat.quaternion));
+    hat.rotateX(.12);
+  }
+  function flail(t) { crash(t, false); }
+  function lying(t = 0) { crash(t, true); }
   pose(0, 0, 0, true);
-  return { g, hat, blob, pose, cut, spin(d) { const a = d / WR; fw.rotation.x += a; bw.rotation.x += a; }, head(on) { hat.visible = on; cut.value = on ? 0 : 1; } };
+  return { g, hat, blob, pose, body, flail, lying, cut, spin(d) { const a = d / WR; fw.rotation.x += a; bw.rotation.x += a; }, head(on) { hat.visible = on; cut.value = on ? 0 : 1; } };
 }

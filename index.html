@@ -22,7 +22,8 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #spd{position:absolute;right:18px;top:calc(env(safe-area-inset-top) + 62px);text-align:right;font-weight:800;font-size:44px;line-height:1;letter-spacing:-.04em}
 #spd small{display:block;font-size:13px;font-weight:600;opacity:.8;letter-spacing:0;margin-top:3px}
 #mute{position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 4px);width:44px;height:44px;border:0;background:none;padding:10px;pointer-events:auto;color:#fff;z-index:5}
-#mute svg{width:24px;height:24px;display:block}
+#mute svg,#tilt svg{width:24px;height:24px;display:block}
+#tilt{position:absolute;right:56px;top:calc(env(safe-area-inset-top) + 4px);width:44px;height:44px;border:0;background:none;padding:10px;pointer-events:auto;color:#fff;z-index:5;display:none}@media (pointer:coarse){#tilt{display:block}}#tilt .x{display:none}#tilt.off{opacity:.55}#tilt.off .x{display:block}
 #go{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);width:92px;height:92px;margin-left:-46px;border:0;border-radius:50%;pointer-events:auto;background:conic-gradient(var(--go) calc(var(--b,0)*1turn),rgba(255,255,255,.22) 0);padding:6px;touch-action:none;transition:transform .08s}
 #go span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:rgba(12,16,24,.72);color:#fff}
 #go svg{width:40px;height:40px}
@@ -66,6 +67,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="dim"></div>
 <div id="top"><h1>내리막</h1><div class="pick"><div id="maps"></div><div id="diff"></div><button class="big" id="start">출발</button></div></div>
 <div id="end"><div><h1 id="place"></h1><p id="time"></p></div><div class="pick"><button class="big" id="again">다시</button><button class="small" id="home">맵 고르기</button></div></div>
+<button id="tilt" aria-label="폰 기울여 조종 켜고 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="10" height="17" rx="2" transform="rotate(-18 12 12)"/><path d="M3 9a9.5 9.5 0 0 0 0 6M21 9a9.5 9.5 0 0 1 0 6"/><path class="x" d="M4 4l16 16"/></svg></button>
 <button id="mute" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12"/></svg></button>
 <div id="load"><b><i></i></b><p></p></div>
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/"}}</script>
