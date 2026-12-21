@@ -55,7 +55,8 @@ h1{margin:0;font-size:clamp(72px,24vw,132px);line-height:.95;font-weight:900;let
 #diff{display:flex;width:100%;max-width:380px;border-radius:12px;background:rgba(8,14,26,.55);padding:3px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
 #diff button{flex:1;border:0;border-radius:9px;padding:10px 0;font:inherit;font-size:16px;font-weight:700;background:none;color:rgba(255,255,255,.75)}
 #diff button.on{background:#fff;color:#111}
-.small{border:0;background:none;color:#fff;font:inherit;font-size:17px;font-weight:700;padding:10px 18px;opacity:.85}
+.small{border:2px solid rgba(255,255,255,.55);border-radius:14px;background:rgba(8,14,26,.55);color:#fff;font:inherit;font-size:18px;font-weight:800;padding:13px 0;width:100%;max-width:380px;pointer-events:auto}
+@media (orientation:portrait){#maps{display:grid;grid-template-columns:repeat(4,1fr);width:100%;max-width:380px;margin:0;padding:0;overflow:visible}.map{min-width:0;padding:10px 2px 8px;text-align:center}.map b{font-size:16px}.map i{letter-spacing:1px;font-size:10.5px;white-space:nowrap}}
 @media (orientation:landscape) and (max-height:560px){.pick{gap:8px}.map{padding:7px 12px 6px}.map b{font-size:16px}#diff button{padding:7px 0}.big{padding:13px}}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style>
