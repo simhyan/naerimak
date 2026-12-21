@@ -5,7 +5,13 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <meta name="theme-color" content="#0a1a36">
 <title>내리막</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="a/icon192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="a/icon180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="내리막">
 <style>
 :root{--ink:#fff;--go:#ffb21a;font-family:"Pretendard Variable",Pretendard,"Apple SD Gothic Neo","Malgun Gothic",sans-serif}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -31,6 +37,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #roomP h2{margin:0;font-size:26px}#roomP p{margin:0;opacity:.85}#roomP .v-pick,#roomP .v-join{display:none;flex-direction:column;gap:12px}#roomP[data-v=pick] .v-pick,#roomP[data-v=join] .v-join{display:flex}#roomP .big,#roomP .small{max-width:none}
 #roomP input{font:inherit;font-size:34px;font-weight:900;letter-spacing:.3em;text-align:center;border:2px solid rgba(255,255,255,.3);border-radius:14px;background:#0a0f19;color:#fff;padding:10px}
 #roomP .msg{min-height:1.2em;color:#ffd25a;font-weight:700}#roomP .x{border:0;background:none;color:#fff;opacity:.7;font:inherit;font-size:16px;padding:8px}
+#ios{display:none;position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 52px);z-index:6;background:rgba(8,14,26,.85);border-radius:12px;padding:9px 34px 9px 12px;font-size:14px;line-height:1.45;pointer-events:auto}#ios.on{display:block}.run #ios,.done #ios{display:none}#ios svg{width:16px;height:16px;vertical-align:-3px}#ios button{position:absolute;right:4px;top:4px;border:0;background:none;color:#fff;font-size:16px;padding:6px 8px;opacity:.7}
 #mute svg,#tilt svg{width:24px;height:24px;display:block}
 #tilt{position:absolute;right:56px;top:calc(env(safe-area-inset-top) + 4px);width:44px;height:44px;border:0;background:none;padding:10px;pointer-events:auto;color:#fff;z-index:5;display:none}@media (pointer:coarse){#tilt{display:block}}#tilt .x{display:none}#tilt.off{opacity:.55}#tilt.off .x{display:block}
 #go{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 22px);width:92px;height:92px;margin-left:-46px;border:0;border-radius:50%;pointer-events:auto;background:conic-gradient(var(--go) calc(var(--b,0)*1turn),rgba(255,255,255,.22) 0);padding:6px;touch-action:none;transition:transform .08s}
@@ -78,6 +85,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="top"><h1>내리막</h1><div class="pick"><div id="maps"></div><div id="diff"></div><div id="roomInfo"></div><button class="big" id="start">출발</button><p class="wait">방장이 출발을 누르면 같이 시작해요</p><button class="small" id="roomB">같이 하기 (방 만들기)</button></div></div>
 <div id="end"><div><h1 id="place"></h1><p id="time"></p></div><div class="pick"><button class="big" id="again">다시</button><button class="small" id="home">맵 고르기</button><p class="wait">방장이 다시 시작하면 같이 시작해요</p></div></div>
 <div id="roomP"><div class="card"><div class="v-pick"><h2>같이 하기</h2><p>폰 여러 대가 한 방에서 같이 달려요. 최대 6명.</p><button class="big mk">방 만들기</button><button class="small jn">방 번호로 들어가기</button></div><div class="v-join"><h2>방 번호</h2><input inputmode="numeric" pattern="[0-9]*" maxlength="5" placeholder="다섯 자리" autocomplete="off"><button class="big go">들어가기</button></div><p class="msg"></p><button class="x" aria-label="닫기">닫기</button></div></div>
+<div id="ios"><b>아이폰 전체 화면</b> 아래 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v8h14v-8"/></svg> 공유 → <b>홈 화면에 추가</b> → 그 아이콘으로 열기<button aria-label="닫기">✕</button></div>
 <button id="tilt" aria-label="폰 기울여 조종 켜고 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3.5" width="10" height="17" rx="2" transform="rotate(-18 12 12)"/><path d="M3 9a9.5 9.5 0 0 0 0 6M21 9a9.5 9.5 0 0 1 0 6"/><path class="x" d="M4 4l16 16"/></svg></button>
 <button id="mute" aria-label="소리 켜고 끄기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L12 19V5L7.5 9.5z" fill="currentColor"/><path class="w" d="M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12"/></svg></button>
 <div id="load"><b><i></i></b><p></p></div>
