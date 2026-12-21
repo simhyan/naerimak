@@ -237,7 +237,10 @@ let rand = localStorage.getItem('naerimak-rand') === '1', played = false; const 
 const UA = navigator.userAgent, KAKAO = /KAKAOTALK/i.test(UA), IOS = /iPhone|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, ALONE = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
 const openOut = () => { location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(location.href); };
 const full = () => { const d = document.documentElement; if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement || document.webkitFullscreenElement) return; const f = d.requestFullscreen || d.webkitRequestFullscreen; try { const p = f?.call(d, { navigationUI: 'hide' }); p?.catch?.(() => { }); } catch { } };
-if (IOS && !ALONE && !KAKAO) { $('#ios').classList.add('on'); $('#ios button').onclick = () => { $('#ios').classList.remove('on'); }; }
+if (IOS && !ALONE && !KAKAO) { // 아이폰 사파리: 위로 쓸어 올려 주소창을 숨기게 하고, 숨기기 전까지 안내를 띄운다(아이패드는 전체 화면이 되니 안내만)
+  let shut = false; const IPH = /iPhone|iPod/.test(UA); if (IPH) { document.documentElement.classList.add('sc'); history.scrollRestoration = 'manual'; }
+  const hint = () => $('#ios').classList.toggle('on', !shut && (!IPH || scrollY < 12)); hint(); addEventListener('scroll', hint, { passive: true }); addEventListener('resize', hint);
+  $('#ios button').onclick = () => { shut = true; hint(); }; }
 function go(fromRoom) { if (state === 'load') return; if (room.on && fromRoom !== true) { if (KAKAO) { openOut(); return; } full(); if (room.host) room.begin(); return; } if (rand && played) { played = false; if (state === 'end') { state = 'menu'; reset(); mode(''); } loadMap(other()).then(() => go(fromRoom)); return; } if (KAKAO) { openOut(); return; } played = true; snd.start(); askTilt(); tilt.n = null; full(); reset(); mode('run'); state = 'go'; count = 3.4; zoneNow = -1; document.activeElement?.blur(); }
 $('#roomB').addEventListener('click', e => { if (KAKAO) { e.stopImmediatePropagation(); openOut(); } else full(); }, true); for (const q of ['#roomP .mk', '#roomP .go']) $(q).addEventListener('click', full, true); // 손님도 누를 때 전체 화면
 $('#start').onclick = () => game === 'circuit' ? toCircuit() : go(); $('#again').onclick = () => go();
