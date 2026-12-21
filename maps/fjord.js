@@ -58,7 +58,7 @@ export async function build(k, scene, tick) {
   };
   const GRASS = [.34, .46, .2], DRY = [.5, .5, .32], ROCK = [.62, .62, .62], SNOW = [1.3, 1.32, 1.38];
   const land = (s, A, y, side) => {
-    const n = fbm(s * .04, A * .04 + side, 3), sn = w0(s) * ss(.05, .25, fbm(s * .02 + 9, A * .03, 3)) + ss(SEA + 330, SEA + 420, y + n * 40), rk = w1(s) * ss(2, 8, A) * (side > 0 ? 1 : .6) + ss(.3, .7, fbm(s * .01 + 3, A * .01 + side, 3)) * .5 * ss(30, 120, A);
+    const n = fbm(s * .04, A * .04 + side, 3), sn = w0(s) * ss(.05, .25, fbm(s * .02 + 9, A * .03, 3)) + ss(SEA + 330, SEA + 420, y + n * 40), rk = w1(s) * ss(2, 8, A) * (side > 0 ? .45 : .6) + ss(.3, .7, fbm(s * .01 + 3, A * .01 + side, 3)) * .5 * ss(30, 120, A);
     let c = GRASS.map((x, i) => mix(x, DRY[i], ss(-.1, .4, n) * .5) * (.85 + n * .3)); c = c.map((x, i) => mix(x, ROCK[i] * (.9 + n * .2), clamp(rk, 0, 1))); c = c.map((x, i) => mix(x, SNOW[i], clamp(sn, 0, 1))); if (y < SEA + 1.5) c = c.map(x => x * .7); return c;
   };
   const sideM = tri({ c: T.rock_c, n: T.rock_n, k: .07, bump: 1.3, hue: .7 });
@@ -77,7 +77,7 @@ export async function build(k, scene, tick) {
     const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(Pp, 3)); w.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); w.setIndex(idx(0, n - 1)); w.computeVertexNormals();
     const step = Math.round(len / ds); for (let a = 0; a < n - 1; a += step) { const b = Math.min(n - 1, a + step), q = new THREE.BufferGeometry(), bx = new THREE.Box3(); for (const kk in w.attributes) q.setAttribute(kk, w.attributes[kk]); q.setIndex(idx(a, b)); for (let i = a * M; i < (b + 1) * M; i++) bx.expandByPoint(p.fromArray(Pp, i * 3)); q.boundingBox = bx; q.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); add(g, q, mat); }
   };
-  big(G[3], sideM, 0, L, 1.5, NL + 1, (s, j) => j < NL ? sideL(s, j) : [left(s) - .7, ground(s, left(s) - .7), ...land(s, 0, 0, -1)]);
+  big(G[3], sideM, 0, L, 1.5, NL + 1, (s, j) => j < NL ? sideL(s, j) : [left(s) - .7, ground(s, left(s) - .7), ...land(s, 0, ground(s, left(s) - .7), -1)]);
   big(G[3], sideM, 0, L, 2, NR, sideR); tick();
   // 찻길(고개·마을): 아스팔트, 마을은 젖어 번들거린다. 능선은 흙 외길
   const dryRd = flat({ c: asph, n: T.sand_n, rep: new THREE.Vector2(1 / 3.2, 1 / 3.2), bump: .45, rough: .78 }), wetRd = flat({ c: asph, n: T.sand_n, rep: new THREE.Vector2(1 / 3.2, 1 / 3.2), bump: .35, rough: .5, wet: 1, env: 1.25 });
@@ -145,6 +145,20 @@ export async function build(k, scene, tick) {
   const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }); add(G[0], gate(16, 8.8), gm, { cast: 1 }); add(G[2], gate(F, 5.6), gm, { cast: 1 });
   const crowd = [], fan = (s0, s1, n) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(1.2, 6), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = e < 0 ? leftY(s, A) : rightY(s, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
   fan(4, 40, 46); const c0 = crowd.splice(0); fan(F - 60, F + 30, 80); people(G[0], c0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
+  // 출발: 초록 세로 깃발(START), 길 위로 건 삼각 깃발 줄, 천막
+  { const tx = cv(128, 512, (x, w, h) => { x.fillStyle = '#1f7a45'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x.fillRect(j * 64, h - 64 - i * 8, 64, 8); x.save(); x.translate(w / 2, h * .42); x.rotate(Math.PI / 2); x.font = 'bold 86px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('START', 0, 0); x.restore(); });
+    const fm = new THREE.MeshStandardMaterial({ map: tx, roughness: .7, side: THREE.DoubleSide }), p = new Pile(), pp = new Pile(), D2 = [.15, .15, .16];
+    for (const [s, sd] of [[26, 1], [30, -1]]) { const u = sd > 0 ? right(s) + .9 : left(s) - .9, Fr = frameAt(s, u, ground(s, u) - base(s), 1); p.tube(Fr.P(0, 0, 0), Fr.P(0, 6.2, 0), .07, .06, D2, 6); const q = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 5), fm); q.position.copy(Fr.P(-.7, 3.5, 0)); q.lookAt(pos(s - 20, u).setY(q.position.y)); q.updateMatrix(); q.matrixAutoUpdate = false; q.castShadow = true; G[0].add(q); }
+    const CL = [[.9, .15, .1], [1, .78, .1], [.1, .45, .85], [.15, .6, .3], [1, 1, 1]];
+    for (const s of [34, 46]) { const a = pos(s, left(s) - 1.2), b = pos(s, right(s) + 1.2), ya = ground(s, left(s)) + 5.4, yb = ground(s, right(s)) + 5.4, n = 26; for (const [u, sd] of [[left(s) - 1.2, -1], [right(s) + 1.2, 1]]) { const Fr = frameAt(s, u, ground(s, u) - base(s), 1); p.tube(Fr.P(0, 0, 0), Fr.P(0, 5.6, 0), .06, .05, D2, 6); }
+      for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + .7) / n, sag = t => -Math.sin(t * Math.PI) * .9, P0 = a.clone().lerp(b, t0).setY(mix(ya, yb, t0) + sag(t0)), P1 = a.clone().lerp(b, t1).setY(mix(ya, yb, t1) + sag(t1)), m = P0.clone().lerp(P1, .5).setY((P0.y + P1.y) / 2 - .55); pp.quad(P0, P1, m, m, CL[i % 5]); } }
+    for (const [x0, x1] of [[-1.6, 1.6]]) { const s = 12, u = left(s) - 4.5, Fr = frameAt(s, u, ground(s, u) - base(s), -1), TN = [.12, .45, .25]; for (const [x, z] of [[x0, -1.6], [x1, -1.6], [x0, 1.6], [x1, 1.6]]) p.tube(Fr.P(x, 0, z), Fr.P(x, 2.3, z), .04, .04, D2, 5); pp.quad(Fr.P(x0 - .2, 2.3, 1.8), Fr.P(x1 + .2, 2.3, 1.8), Fr.P(x1 + .2, 3.2, 0), Fr.P(x0 - .2, 3.2, 0), TN); pp.quad(Fr.P(x1 + .2, 2.3, -1.8), Fr.P(x0 - .2, 2.3, -1.8), Fr.P(x0 - .2, 3.2, 0), Fr.P(x1 + .2, 3.2, 0), TN); pp.quad(Fr.P(x0 - .2, 2.3, 1.8), Fr.P(x1 + .2, 2.3, 1.8), Fr.P(x1 + .2, 2, 1.8), Fr.P(x0 - .2, 2, 1.8), [.95, .95, .95]); }
+    add(G[0], p.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .3 }), { cast: 1 }); add(G[0], pp.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }), { cast: 1 }); }
+  // 능선: 왼쪽 비탈에 붙어 자란 덤불나무, 오른쪽 끝에 삐죽 솟은 바위 판
+  { const tr = [], rk = [], slab = blob(3, .45, 29), rkM = tri({ c: T.rock_c, n: T.rock_n, k: .35, bump: 1.3, hue: .5, rough: 1 }), ramp = s => K.RAMPS.some(r => s > r.s - r.len - 6 && s < r.s + 10);
+    for (let i = 0; i < 520; i++) { const s = rr(P1 + 50, P2 - 30), a = rr(.4, 9), u = left(s) - .7 - a, y = leftY(s, a), q = rr(2, 5.5) * (1 + a * .05); tr.push({ s, p: pos(s, u).setY(y + q * .38), ry: rr(0, 6), k: q, q: R() < .55 ? 0 : 2, c: [.36, .5, .3].map(x => x * rr(.75, 1.15)) }); }
+    for (let s = P1 + 70; s < P2 - 40; s += rr(10, 26)) { if (ramp(s)) continue; const q = rr(.5, 1.3), u = right(s) + rr(.2, .7); rk.push({ s, p: pos(s, u).setY(ground(s, right(s)) - q * .2), ry: rr(0, 6), rx: rr(-.3, .3), rz: rr(-.5, .5), k: q, sy: q * rr(.8, 1.4), c: [.72, .7, .64].map(x => x * rr(.8, 1.05)) }); }
+    bushes(G[1], tr, bushM); along(G[1], slab, rkM, rk, { cast: 1, rec: 1 }); }
   // 능선 낭떠러지 쪽 말뚝
   const stakes = []; for (let s = 945; s < 1460; s += 8) stakes.push({ s, p: pos(s, right(s) + .6).setY(ground(s, right(s) + .6) + .4), rz: rr(-.08, .08), k: 1, c: (s / 8 | 0) % 3 ? [.34, .24, .16] : [.85, .2, .12] });
   k.inst(G[1], new THREE.CylinderGeometry(.045, .055, 1.1, 5), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7 }), stakes.length, (d, i) => { const e = stakes[i]; d.position.copy(e.p); d.rotation.set(0, 0, e.rz); d.scale.setScalar(1); return e.c; }, { cast: 1 });
