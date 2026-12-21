@@ -5,7 +5,7 @@ import * as K from '../../track.js';
 import { v } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
-const DEEP = 135; // 구름바다는 길보다 이만큼 아래에서 길을 따라 함께 낮아진다
+const DEEP = 105; // 구름바다는 길보다 이만큼 아래에서 길을 따라 함께 낮아진다
 let lvl = () => -600; // 그 자리의 구름바다 높이(x, z). build에서 길에 맞춰 정한다
 const mkLvl = () => { const A = pos(0, 0), B = pos(def.L, 0), dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz), N = 48, lo = new Float32Array(N).fill(1e9), p = pos(0, 0);
   for (let s = 0; s <= def.L; s += 4) { pos(s, 0, 0, p); const i = clamp(Math.floor(((p.x - A.x) * dx + (p.z - A.z) * dz) / len / len * N), 0, N - 1); lo[i] = Math.min(lo[i], base(s)); }
