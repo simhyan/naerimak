@@ -4,7 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as K from './track.js';
 import { fogU, makeKit } from './kit.js';
-import { MAPS } from './maps.js';
+import { MAPS, CIRCUITS } from './maps.js';
 import { makeRider } from './rider.js';
 import { makeRocks } from './rocks.js';
 import { makeRoom } from './room.js';
@@ -240,13 +240,17 @@ const full = () => { const d = document.documentElement; if (!matchMedia('(point
 if (IOS && !ALONE && !KAKAO) { $('#ios').classList.add('on'); $('#ios button').onclick = () => { $('#ios').classList.remove('on'); }; }
 function go(fromRoom) { if (state === 'load') return; if (room.on && fromRoom !== true) { if (KAKAO) { openOut(); return; } full(); if (room.host) room.begin(); return; } if (rand && played) { played = false; if (state === 'end') { state = 'menu'; reset(); mode(''); } loadMap(other()).then(() => go(fromRoom)); return; } if (KAKAO) { openOut(); return; } played = true; snd.start(); askTilt(); tilt.n = null; full(); reset(); mode('run'); state = 'go'; count = 3.4; zoneNow = -1; document.activeElement?.blur(); }
 $('#roomB').addEventListener('click', e => { if (KAKAO) { e.stopImmediatePropagation(); openOut(); } else full(); }, true); for (const q of ['#roomP .mk', '#roomP .go']) $(q).addEventListener('click', full, true); // 손님도 누를 때 전체 화면
-$('#start').onclick = () => go(); $('#again').onclick = () => go();
+$('#start').onclick = () => game === 'circuit' ? toCircuit() : go(); $('#again').onclick = () => go();
 // ── 맵 고르기 ──
 const pick = $('#maps'), seg = $('#diff'), names = ['쉬움', '보통', '어려움'];
-const showPick = () => { pick.innerHTML = ''; { const b = document.createElement('button'); b.className = 'map' + (rand ? ' on' : ''); b.innerHTML = '<b>랜덤</b><i>매번 다른 맵</i>'; b.onclick = () => { if (state !== 'menu') return; if (room.on) return; rand = true; localStorage.setItem('naerimak-rand', '1'); played = false; loadMap(other()); }; pick.append(b); }
+// 게임 둘: 자전거(이 화면에서 바로)와 서킷(race.html). 서킷을 고르면 서킷 맵이 나오고 출발하면 서킷으로 간다
+let game = new URLSearchParams(location.search).get('game') || localStorage.getItem('naerimak-game') || 'bike', cmap = localStorage.getItem('circuit-map') || CIRCUITS[0].id; if (!['bike', 'circuit'].includes(game)) game = 'bike';
+const toCircuit = () => { localStorage.setItem('naerimak-game', 'circuit'); location.href = `race.html?map=${cmap}&d=${diff}`; };
+const showGames = () => { body.classList.toggle('circuit', game === 'circuit'); document.querySelectorAll('#games button').forEach(b => { b.classList.toggle('on', b.dataset.g === game); b.onclick = () => { if (state !== 'menu' && state !== 'load' || room.on) return; game = b.dataset.g; localStorage.setItem('naerimak-game', game); showPick(); }; }); };
+const showPick = () => { showGames(); if (game === 'circuit') return showCircuits(); $('#start').textContent = '출발'; pick.innerHTML = ''; { const b = document.createElement('button'); b.className = 'map' + (rand ? ' on' : ''); b.innerHTML = '<b>랜덤</b><i>매번 다른 맵</i>'; b.onclick = () => { if (state !== 'menu') return; if (room.on) return; rand = true; localStorage.setItem('naerimak-rand', '1'); played = false; loadMap(other()); }; pick.append(b); }
   for (const m of MAPS) { const b = document.createElement('button'); b.className = 'map' + (!rand && m.id === mapId ? ' on' : ''); b.innerHTML = `<b>${m.name}</b><i>${'●'.repeat(m.stars)}${'○'.repeat(4 - m.stars)}</i>`; b.onclick = () => { if (state !== 'menu') return; rand = false; localStorage.setItem('naerimak-rand', '0'); if (m.id !== mapId) loadMap(m.id).then(() => room.picked()); else showPick(); }; pick.append(b); if (!rand && m.id === mapId) requestAnimationFrame(() => pick.scrollLeft = b.offsetLeft - (pick.clientWidth - b.offsetWidth) / 2); }
-  { const b = document.createElement('button'); b.className = 'map race'; b.innerHTML = '<b>서킷</b><i>새 레이싱</i>'; b.onclick = () => { if (state !== 'menu' || room.on) return; location.href = 'race.html'; }; pick.append(b); } // 다른 게임: 서킷 경주
   seg.innerHTML = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; if (i === diff) b.className = 'on'; b.onclick = () => { diff = i; D = DIFF[i]; localStorage.setItem('naerimak-diff', i); best = +localStorage.getItem(bestKey()) || 0; showPick(); room.picked(); }; seg.append(b); }); };
+const showCircuits = () => { pick.innerHTML = ''; for (const m of CIRCUITS) { const b = document.createElement('button'); b.className = 'map race' + (m.id === cmap ? ' on' : ''); b.innerHTML = `<b>${m.name}</b><i>${'●'.repeat(m.stars)}${'○'.repeat(4 - m.stars)}</i>`; b.onclick = () => { cmap = m.id; localStorage.setItem('circuit-map', cmap); showCircuits(); }; pick.append(b); } $('#start').textContent = '서킷 출발'; seg.innerHTML = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; if (i === diff) b.className = 'on'; b.onclick = () => { diff = i; D = DIFF[i]; localStorage.setItem('naerimak-diff', i); showPick(); }; seg.append(b); }); };
 const shared = new Set();
 let SRC = null, dressed = '0,1,2,3,4,5';
 function dress(order) { if (order.join() === dressed) return; dressed = order.join(); R.forEach((r, i) => { scene.remove(r.o.g, r.o.blob); r.o = makeRider(SRC, LOOKS[order[i]], i === 0); scene.add(r.o.g, r.o.blob); if (i) dots[i].style.background = LOOKS[order[i]].top; }); }

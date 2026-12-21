@@ -1,7 +1,7 @@
 // 고성: 흐린 오후. 성 꼭대기 마당 → 성벽 위 길 → 아치 성문 → 나무 비계 → 무너진 돌다리 → 아랫마을 골목 → 광장 결승
 import * as THREE from 'three';
-import * as K from '../track.js';
-import { v, fogU } from '../kit.js';
+import * as K from '../../track.js';
+import { v, fogU } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b), UP = v(0, 1, 0);
 const ZZ = { yard: 72, gate: 852, gatee: 878, sc: 884, br: 1262, ramp: 1338, gape: 1348, bre: 1404, sq: 2214 };

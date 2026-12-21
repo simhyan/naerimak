@@ -1,7 +1,7 @@
 // 붉은 절벽: 해 뜰 녘, 붉은 사암 절벽 허리에 난 바위 턱 길. 왼쪽은 솟은 벽(곳곳에 머리 위로 튀어나온 처마 바위), 오른쪽은 안개 낀 골짜기로 뚝 떨어진다. 벽에서 흘러내린 물이 길을 가로질러 낭떠러지로 쏟아진다
 import * as THREE from 'three';
-import * as K from '../track.js';
-import { v } from '../kit.js';
+import * as K from '../../track.js';
+import { v } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const VY = -720; // 골짜기 바닥

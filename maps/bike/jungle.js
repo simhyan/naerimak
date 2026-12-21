@@ -1,7 +1,7 @@
 // 밀림: 이른 아침 열대 밀림. 젖은 황토길, 나무뿌리, 판자 다리 둘, 절벽 폭포, 빈터 결승
 import * as THREE from 'three';
-import * as K from '../track.js';
-import { v, fogU } from '../kit.js';
+import * as K from '../../track.js';
+import { v, fogU } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const FIN = 2300, LL = FIN + 120;

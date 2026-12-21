@@ -1,7 +1,7 @@
 // 해안: 언덕 위 흰 마을 골목 → 바다 위 해안 돌길(오른쪽 낭떠러지, 낮은 돌담) → 나무판 데크와 큰 점프 셋 → 해변 결승
 import * as THREE from 'three';
-import * as K from '../track.js';
-import { v, fogU } from '../kit.js';
+import * as K from '../../track.js';
+import { v, fogU } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base, slope } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const ZZ = { v1: 715, c1: 1450, d0: 1524, d1: 1846 };

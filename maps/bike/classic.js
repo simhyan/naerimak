@@ -1,8 +1,8 @@
 // 세 고개: 눈 산 → 굴 → 폭포 절벽 → 굴 → 밤 도시. 밤 도시는 town.js
 import * as THREE from 'three';
-import * as K from './track.js';
-import { v, fogU } from './kit.js';
-import { makeTown } from './town.js';
+import * as K from '../../track.js';
+import { v, fogU } from '../../kit.js';
+import { makeTown } from '../../town.js';
 const { mix, ss, clamp, ns, fbm, Z, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const ZZ = { t1: 880, t1e: 964, t2: 1700, t2e: 1784, crack: 1236, cracke: 1304, fall: 1345 };

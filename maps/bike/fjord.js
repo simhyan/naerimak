@@ -1,7 +1,7 @@
 // 피오르: 눈 덮인 고개 찻길(노란 중앙선) → 바다 위 풀밭 능선 외길(오른쪽 낭떠러지) → 비 오는 피오르 마을(젖은 찻길, 빨간·검은 나무집, 풀 지붕) → 바닷가 결승
 import * as THREE from 'three';
-import * as K from '../track.js';
-import { v } from '../kit.js';
+import * as K from '../../track.js';
+import { v } from '../../kit.js';
 const { mix, ss, clamp, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const P1 = 880, P2 = 1500; // 고개 → 능선 → 마을

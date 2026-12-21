@@ -1,8 +1,8 @@
 // 구름 능선: 구름바다 위로 솟은 칼날 같은 눈 능선. 양쪽이 다 구름 속으로 꺼진다
 // 넓은 어깨 → 완만한 S 능선 → 눈처마 점프 → 칼날 능선(가장 좁음) → 봉우리 넘기 → 급한 내리꽂기 → 구름 바로 위 결승
 import * as THREE from 'three';
-import * as K from '../track.js';
-import { v } from '../kit.js';
+import * as K from '../../track.js';
+import { v } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const VY = -600; // 구름바다 윗면 높이
