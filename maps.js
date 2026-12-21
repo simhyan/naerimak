@@ -5,5 +5,6 @@ export const MAPS = [
   { id: 'classic', name: '세 고개', stars: 2, load: () => import('./world.js') },
   { id: 'jungle', name: '밀림', stars: 2, load: () => import('./maps/jungle.js') },
   { id: 'castle', name: '고성', stars: 2, load: () => import('./maps/castle.js') },
+  { id: 'desert', name: '사막 협곡', stars: 2, load: () => import('./maps/desert.js') },
   { id: 'volcano', name: '화산', stars: 3, load: () => import('./maps/volcano.js') },
 ];
