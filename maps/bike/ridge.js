@@ -5,7 +5,13 @@ import * as K from '../../track.js';
 import { v } from '../../kit.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
-const VY = -600; // 구름바다 윗면 높이
+const DEEP = 135; // 구름바다는 길보다 이만큼 아래에서 길을 따라 함께 낮아진다
+let lvl = () => -600; // 그 자리의 구름바다 높이(x, z). build에서 길에 맞춰 정한다
+const mkLvl = () => { const A = pos(0, 0), B = pos(def.L, 0), dx = B.x - A.x, dz = B.z - A.z, len = Math.hypot(dx, dz), N = 48, lo = new Float32Array(N).fill(1e9), p = pos(0, 0);
+  for (let s = 0; s <= def.L; s += 4) { pos(s, 0, 0, p); const i = clamp(Math.floor(((p.x - A.x) * dx + (p.z - A.z) * dz) / len / len * N), 0, N - 1); lo[i] = Math.min(lo[i], base(s)); }
+  for (let i = 1; i < N; i++) if (lo[i] > 1e8) lo[i] = lo[i - 1]; let a = new Float32Array(N); for (let i = 0; i < N; i++) { let m = 1e9; for (let k = -2; k <= 2; k++) m = Math.min(m, lo[clamp(i + k, 0, N - 1)]); a[i] = m - DEEP; }
+  for (let q = 0; q < 3; q++) { const b = new Float32Array(N); for (let i = 0; i < N; i++) b[i] = (a[clamp(i - 1, 0, N - 1)] + a[i] + a[clamp(i + 1, 0, N - 1)]) / 3; a = b; } a[N - 1] = Math.min(a[N - 1], lo[N - 1] - DEEP);
+  lvl = (x, z) => { const t = clamp(((x - A.x) * dx + (z - A.z) * dz) / len / len * N - .5, 0, N - 1.001), i = t | 0; return mix(a[i], a[i + 1], t - i); }; };
 const OPEN = [[230, 1010], [1050, 1690], [1730, 2700]]; // 오른쪽 낭떠러지
 const KNIFE = [1080, 1500]; // 칼날 능선
 const win = (L, s, e = 7) => { let k = 0; for (const [a, b, w = 1] of L) k = Math.max(k, w * ss(a - e, a + e, s) * (1 - ss(b - e, b + e, s))); return k; };
@@ -31,27 +37,28 @@ export const def = {
 export async function build(k, scene, tick) {
   const { T, add, tri, ribbon, Pile, frameAt, people, card, blob, bill } = k;
   const G = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); scene.add(g); return g; }); // 3: 늘 보임
+  mkLvl(); const vyA = new Float32Array(def.L + 2); { const p = pos(0, 0); for (let s = 0; s <= def.L + 1; s++) { pos(s, 0, 0, p); vyA[s] = lvl(p.x, p.z); } } const vy = s => vyA[clamp(Math.round(s), 0, def.L + 1)];
   const R = K.rnd(4417), rr = (a, b) => a + (b - a) * R(), L = def.L, F = def.finish;
   const one2 = (g, geo, mat, l, o) => { if (!l.length) return; const m = k.inst(g, geo, mat, l.length, (d, i) => { const e = l[i]; d.position.copy(e.p); d.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0); d.scale.set(e.k, e.sy || e.k, e.k); return e.c; }, o); m.frustumCulled = true; m.computeBoundingSphere(); };
   // 굽이 안쪽에서는 옆 땅을 짧게 (서로 겹치지 않게)
   const kav = new Float32Array(L + 2); { const c = []; for (let s = 0; s <= L + 1; s++) c.push(K.curv(s)); for (let s = 0; s <= L + 1; s++) { let a = 0, n = 0; for (let q = -60; q <= 60; q += 4) { a += c[clamp(s + q, 0, L + 1)]; n++; } kav[s] = a / n; } }
   const ext = (s, sd) => { const q = kav[clamp(Math.round(s), 0, L + 1)] * sd; return q > 0 ? clamp(.6 / q, 25, 900) : 900; }, far = (s, sd, A) => { const e = ext(s, sd); return e * Math.tanh(A / e); };
   // 왼쪽: 바람이 다져 놓은 눈 비탈. 길가는 살짝 솟은 눈턱, 그 너머는 구름까지 미끄러져 내린다
-  const leftY = (s, A) => { const g0 = ground(s, left(s) - .7), st = mix(.85, 1.2, knf(s)) * (1 + .22 * fbm(s * .006, 3.3, 2)); return Math.max(VY - 130, g0 + .45 * ss(0, .9, A) * (1 - ss(1.2, 4, A)) - Math.max(0, A - 1.2) * st + fbm(s * .02, A * .02 + 7, 3) * 13 * ss(6, 70, A) + fbm(s * .005, A * .006 + 2, 3) * 30 * ss(40, 260, A)); };
+  const leftY = (s, A) => { const g0 = ground(s, left(s) - .7), st = mix(.85, 1.2, knf(s)) * (1 + .22 * fbm(s * .006, 3.3, 2)); return Math.max(vy(s) - 130, g0 + .45 * ss(0, .9, A) * (1 - ss(1.2, 4, A)) - Math.max(0, A - 1.2) * st + fbm(s * .02, A * .02 + 7, 3) * 13 * ss(6, 70, A) + fbm(s * .005, A * .006 + 2, 3) * 30 * ss(40, 260, A)); };
   // 오른쪽 어깨(낭떠러지가 아닌 곳): 넓은 눈밭
-  const rightY = (s, A) => { const g0 = ground(s, right(s) + .7); return Math.max(VY - 130, g0 + .5 * ss(0, 1.2, A) - Math.max(0, A - 6) * .5 + fbm(s * .013 + 5, A * .015, 4) * 9 * ss(5, 60, A)); };
+  const rightY = (s, A) => { const g0 = ground(s, right(s) + .7); return Math.max(vy(s) - 130, g0 + .5 * ss(0, 1.2, A) - Math.max(0, A - 6) * .5 + fbm(s * .013 + 5, A * .015, 4) * 9 * ss(5, 60, A)); };
   const snow = (s, u, e) => { const n = fbm(s * .05, u * .05 + 2, 3), w = ss(.3, .75, fbm(s * .011 + 11, u * .018, 3)) * .5; return [(.78 + n * .06 - w * .09) * e, (.83 + n * .06 - w * .06) * e, (.93 + n * .04) * e]; }; // 바람 무늬가 진 눈: 그늘은 푸르게
   const packed = (s, u, e) => { const n = fbm(s * .08, u * .3 + 5, 3), tr = ss(.2, 0, Math.abs(Math.abs(u) - .45)) * .07; return [(.8 + n * .06 - tr) * e, (.84 + n * .06 - tr * .8) * e, (.93 + n * .04 - tr * .4) * e]; };
   const face = (s, h, e = 1) => { const st = ns(h * .22 + fbm(s * .015, h * .04, 2) * 2.5, 3) * .5 + .5, sn = ss(.34, .62, fbm(s * .017 + 4, h * .022, 3) + .5 - .25 * ss(-30, -220, h)); return [0, 1, 2].map(i => mix(mix([.26, .27, .3][i], [.46, .47, .5][i], st), [.8, .85, .95][i], sn) * e); }; // 가파른 벼랑: 눈 사이로 검은 바위 띠
   const WH = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1); WH.needsUpdate = true;
   const snowM = tri({ c: WH, n: T.snow_n, k: .14, bump: .9, hue: 0, rough: .62 }), cliffM = tri({ c: WH, n: T.rock_n, k: .06, bump: 1.5, hue: 0, rough: .8 }), boulder = tri({ c: T.rock_c, n: T.rock_n, k: .3, bump: 1.1, rough: 1, hue: .5 }); boulder.envMapIntensity = .25;
   const NL = 18, NM = 9, NR = 22;
-  const sideL = (s, j) => { const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, .8 + 620 * t * t + ss(.85, 1, t) * 380), l = left(s), y = mix(leftY(s, A), VY - 130, ss(.9, 1, t)), e = 1 - .2 * ss(20, 260, A); return [l - .7 - A, y, ...snow(s, A, e * (1 - .22 * ss(5, 80, base(s) - y)))]; };
+  const sideL = (s, j) => { const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, .8 + 620 * t * t + ss(.85, 1, t) * 380), l = left(s), y = mix(leftY(s, A), vy(s) - 130, ss(.9, 1, t)), e = 1 - .2 * ss(20, 260, A); return [l - .7 - A, y, ...snow(s, A, e * (1 - .22 * ss(5, 80, base(s) - y)))]; };
   const road = (s, j) => { const q = j / (NM - 1), u = mix(left(s) - .7, right(s) + .7, q), m = Math.abs(q - .5) * 2; return [u, ground(s, u) - (m > .95 ? .05 : 0), ...packed(s, u, 1 - m * .05)]; };
   const sideR = (s, j) => {
-    const t = j / (NR - 1), o = mix(oR(s), oF(s), ss(.02, .35, t)), r = right(s), g0 = ground(s, r + .7), Dc = Math.max(60, base(s) - VY + 130);
+    const t = j / (NR - 1), o = mix(oR(s), oF(s), ss(.02, .35, t)), r = right(s), g0 = ground(s, r + .7), Dc = Math.max(60, base(s) - vy(s) + 130);
     const h = -Dc * Math.pow(t, 1.4), Ac = -h * .34 + (j ? fbm(s * .05 + 9, h * .03, 4) * Math.min(14, -h * .25) + Math.abs(ns(h * .2, s * .02)) * Math.min(3, -h * .2) : 0) + ss(.85, 1, t) * 380, yc = g0 + h - (j ? .1 : 0);
-    const Ab = 420 * t * t + ss(.85, 1, t) * 300, yb = mix(rightY(s, Ab), VY - 130, ss(.88, 1, t));
+    const Ab = 420 * t * t + ss(.85, 1, t) * 300, yb = mix(rightY(s, Ab), vy(s) - 130, ss(.88, 1, t));
     const A = mix(Ab, Ac, o), y = mix(yb, yc, o), c = face(s, y - g0, 1 - .12 * ss(0, 260, -h) * o), w = snow(s, A, 1), q = o * ss(.5, 3, g0 - y); // 맨 위 눈처마는 눈빛 그대로
     return [r + .7 + far(s, 1, A), y, ...c.map((x, i) => mix(w[i], x, q))];
   };
@@ -96,7 +103,7 @@ export async function build(k, scene, tick) {
   tick();
   // 능선 자락에 걸린 구름 뭉치와 마루를 넘는 눈보라
   const puffs = [];
-  for (let s = 0; s < L; s += 34) for (const sd of [-1, 1]) { const A = (base(s) - VY) * (sd < 0 ? 1.15 : .5) + rr(-40, 60), p = pos(s + rr(-15, 15), sd * (far(s, sd, A) + 6)); puffs.push([p.setY(VY + rr(-20, 8)), rr(60, 120), rr(.35, .6)]); }
+  for (let s = 0; s < L; s += 34) for (const sd of [-1, 1]) { const A = (base(s) - vy(s)) * (sd < 0 ? 1.15 : .5) + rr(-40, 60), p = pos(s + rr(-15, 15), sd * (far(s, sd, A) + 6)); puffs.push([p.setY(vy(s) + rr(-20, 8)), rr(60, 120), rr(.35, .6)]); }
   bill(G[3], puffs, false, [1.5, 1.55, 1.65]);
   const spin = []; for (let s = 260; s < F; s += rr(26, 60)) if (oR(s) > .9) spin.push([pos(s, right(s) + rr(1.5, 5)).setY(ground(s, right(s)) + rr(.3, 1.6)), rr(3, 7), rr(.1, .22)]);
   bill(G[3], spin, false, [1.5, 1.55, 1.65]);
@@ -113,7 +120,7 @@ function farLand(k, g) {
     for (let i = 0; i < a.count; i++) {
       const x = a.getX(i) + M.x, z = a.getZ(i) + M.z, w = fbm(x * .0006 + 4, z * .0006, 2) * 900;
       const b = Math.abs(ns((x + w) * .0011, (z - w) * .0011)) * .58 + Math.abs(ns(x * .0034 + 9, z * .0034 + w * .001)) * .3 + Math.abs(ns(x * .009 + 3, z * .009)) * .12, sw = fbm(x * .00025, z * .00025 + 7, 2);
-      a.setY(i, VY - 42 + b * 95 + sw * 40); const e = ss(.05, .5, b);
+      a.setY(i, lvl(x, z) - 42 + b * 95 + sw * 40); const e = ss(.05, .5, b);
       col.set([mix(.5, .95, e), mix(.62, .96, e), mix(.86, 1, e)], i * 3);
     }
     a.needsUpdate = true; q.setAttribute('color', new THREE.BufferAttribute(col, 3)); q.computeVertexNormals();
@@ -125,7 +132,7 @@ function farLand(k, g) {
     for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) {
       const a = i / n * 6.2832, t = j / m, ca = Math.cos(a), sa = Math.sin(a), rid = Math.pow(1 - Math.abs(ns(ca * 2.2 + sd, sa * 2.2 - sd)), 1.6) * .65 + Math.pow(1 - Math.abs(ns(ca * 5.3 - sd, sa * 5.3 + sd * 2 + t * 1.5)), 2) * .45, gul = fbm(ca * 6 + sd, sa * 6 + t * 5, 4);
       const r = Rb * Math.pow(1 - t, 1.25) * (.6 + .75 * rid + .22 * gul) + (j === m ? 0 : 4), y = H * (1 - Math.pow(1 - t, 1.7)) * (.82 + .22 * rid + .1 * gul * (1 - t)) - 60;
-      const lean = Rb * .22 * t * t; P.push(o.x + ca * r + Math.cos(sd) * lean, VY + y, o.z + sa * r + Math.sin(sd) * lean); const sn = ss(.3, .62, .5 + gul * .9 + rid * .25 - .28 * t), e = .88 + gul * .25; Cc.push(mix(.2, .8, sn) * e, mix(.22, .85, sn) * e, mix(.28, .95, sn) * e);
+      const lean = Rb * .22 * t * t; P.push(o.x + ca * r + Math.cos(sd) * lean, lvl(o.x, o.z) + y, o.z + sa * r + Math.sin(sd) * lean); const sn = ss(.3, .62, .5 + gul * .9 + rid * .25 - .28 * t), e = .88 + gul * .25; Cc.push(mix(.2, .8, sn) * e, mix(.22, .85, sn) * e, mix(.28, .95, sn) * e);
       if (j < m && i < n) { const q = j * (n + 1) + i; I.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); }
     }
     const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(Cc, 3)); b.setIndex(I); b.computeVertexNormals(); add(g, b, land, { rec: false });
