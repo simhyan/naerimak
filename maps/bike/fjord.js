@@ -142,9 +142,9 @@ export async function build(k, scene, tick) {
 
   // ── 문과 관중 ──
   const gate = (s, wd) => { const p = new Pile(), Fr = frameAt(s, 0, 0, 1), y = ground(s, 0) - base(s), DD = [.06, .055, .055], BAND = [.05, .2, .42]; for (const e of [-1, 1]) p.box(Fr, -.35, .35, y - 1.5, y + 4.6, e * wd - .35, e * wd + .35, DD); p.box(Fr, -.4, .4, y + 4.1, y + 5.2, -wd - .4, wd + .4, BAND); const n = Math.round(wd * 3.6); for (let i = 0; i < n; i++) for (let j = 0; j < 2; j++) { const z = -wd + .5 + i * (2 * wd - 1) / n, c = (i + j) % 2 ? [.78, .76, .72] : [.03, .03, .03]; p.box(Fr, -.43, .43, y + 4.15 + j * .5, y + 4.65 + j * .5, z, z + (2 * wd - 1) / n, c); } return p.geo(); };
-  const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }); add(G[0], gate(16, 8.8), gm, { cast: 1 }); add(G[2], gate(F, 5.6), gm, { cast: 1 });
+  const gm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .55 }); if (!def.cont) add(G[0], gate(16, 8.8), gm, { cast: 1 }); if (!def.mid) add(G[2], gate(F, 5.6), gm, { cast: 1 }); // 이어 붙인 맵: 앞 맵은 결승 문, 뒤 맵은 출발 문을 뺀다
   const crowd = [], fan = (s0, s1, n) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(1.2, 6), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = e < 0 ? leftY(s, A) : rightY(s, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
-  fan(4, 40, 46); const c0 = crowd.splice(0); fan(F - 60, F + 30, 80); people(G[0], c0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
+  if (!def.cont) fan(4, 40, 46); const c0 = crowd.splice(0); fan(F - 60, F + 30, 80); people(G[0], c0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
   // 출발: 초록 세로 깃발(START), 길 위로 건 삼각 깃발 줄, 천막
   { const tx = cv(128, 512, (x, w, h) => { x.fillStyle = '#1f7a45'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x.fillRect(j * 64, h - 64 - i * 8, 64, 8); x.save(); x.translate(w / 2, h * .42); x.rotate(Math.PI / 2); x.font = 'bold 86px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('START', 0, 0); x.restore(); });
     const fm = new THREE.MeshStandardMaterial({ map: tx, roughness: .7, side: THREE.DoubleSide }), p = new Pile(), pp = new Pile(), D2 = [.15, .15, .16];

@@ -77,7 +77,7 @@ function land(r, g, im) {
 }
 function bump(r, e) { const q = Math.abs(r.vu); if (r === me) { if (q > 3.2) { shake = Math.max(shake, .9); hit = .04; snd.play('bump1', .9); r.v *= .86; if (navigator.vibrate) navigator.vibrate(35); } else shake = Math.max(shake, .3); } else if (q > 3.2) r.v *= .95; r.v -= Math.min(r.v * .3, 4.5) * .016; r.vu = -e * Math.min(2.2, q * .35); for (let i = 0; i < 3; i++) puff(r, 2, .4, e * .4); }
 // ── 길가 자갈, 바위, 넘어짐 ──
-const ROCKS = [], TINT = { classic: [.95, .97, 1.02], coast: [1.08, 1, .88], jungle: [.78, .84, .72], castle: [1, .96, .88], desert: [1.3, .82, .6], redcliff: [1.3, .85, .62], volcano: [.5, .46, .46], serpent: [1.05, 1.07, 1.12], ridge: [.95, .98, 1.06], dusk: [1.2, .7, .55] };
+const ROCKS = [], TINT = { classic: [.95, .97, 1.02], coast: [1.08, 1, .88], jungle: [.78, .84, .72], castle: [1, .96, .88], desert: [1.3, .82, .6], redcliff: [1.3, .85, .62], volcano: [.5, .46, .46], serpent: [1.05, 1.07, 1.12], ridge: [.95, .98, 1.06], dusk: [1.2, .7, .55], canyon: [1.3, .82, .6], firesnow: [1.05, 1.07, 1.12], fjordcoast: [1, 1, 1] };
 const rough = r => { const l = left(r.s) + .3, h = right(r.s) - .3, b = clamp((h - l) * .15, .45, 1); return Math.max(ss(l + b, l, r.u), K.open(r.s) ? ss(h - b, h + .5, r.u) : ss(h - b, h, r.u)); };
 const rockAt = r => { for (const q of ROCKS) { const ds = r.s - q.s; if (ds < -q.r - .5) return null; if (ds > q.r + .5) continue; if (Math.hypot(ds * .85, r.u - q.u) < q.r + .28 && r.y < q.y + q.h * .8) return q; } return null; };
 function placeRocks(def) { // 맵마다 같은 자리에 길가 바위를 놓는다. 길 안으로 조금 들어와 있어 가장자리로 달리면 위험하다

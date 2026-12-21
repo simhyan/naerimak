@@ -189,7 +189,7 @@ float f=1.-exp(-fd*fd*d*d);gl_FragColor=vec4(mix(col,fc,f),1.);}`,
     const dome = add(G[5], new THREE.SphereGeometry(2.6, 20, 8, 0, 6.2832, 0, 1.5708), new THREE.MeshStandardMaterial({ color: C(.2, .3, .44), roughness: .55 }), { cast: 1 }); dome.position.copy(F.P(16, 21.3, -4)); dome.updateMatrix();
     plants.push({ s, p: F.P(-3, .8, .3), k: 1.5, q: 0 }, { s, p: F.P(3, .8, .3), k: 1.5, q: 2 });
   }
-  { // 출발 문
+  if (!def.cont) { // 출발 문 (이어 붙인 맵에서는 뺀다)
     const p = new Pile(), F = frameAt(16, 0, 0, 1), y = ground(16, 0) - base(16), W = right(16) + .9, band = [.07, .17, .36]; for (const e of [-1, 1]) p.box(F, -.3, .3, y - 1, y + 4.6, e * W - .3, e * W + .3, [.05, .055, .06]); p.box(F, -.36, .36, y + 4.1, y + 5.1, -W - .4, W + .4, band); for (let i = 0; i < 2 * W / .5; i++) for (let j = 0; j < 2; j++) p.box(F, -.4, .4, y + 4.15 + j * .45, y + 4.6 + j * .45, -W + i * .5, -W + i * .5 + .5, (i + j) % 2 ? [.76, .76, .74] : [.04, .04, .045]);
     add(G[0], p.geo(), paint, { cast: 1 });
   }
