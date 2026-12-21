@@ -11,4 +11,5 @@ export const MAPS = [
   { id: 'volcano', name: '화산', stars: 3, load: () => import('./maps/volcano.js') },
   { id: 'dusk', name: '노을 협곡', stars: 4, load: () => import('./maps/dusk.js') },
   { id: 'serpent', name: '설산 뱀길', stars: 4, load: () => import('./maps/serpent.js') },
+  { id: 'ridge', name: '구름 능선', stars: 4, load: () => import('./maps/ridge.js') },
 ];
