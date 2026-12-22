@@ -223,12 +223,15 @@ let paused = false; function loop(now) { requestAnimationFrame(loop); if (paused
 const touch = new Map(), setT = () => { inp.l = inp.r = 0; for (const x of touch.values()) x < W / 2 ? inp.l = 1 : inp.r = 1; keys(); }, key = {}, keys = () => { if (key.ArrowLeft || key.KeyA) inp.l = 1; if (key.ArrowRight || key.KeyD) inp.r = 1; };
 // 폰 기울이기: 화면 가로 방향으로 기운 만큼 돈다. 출발 전 잡은 자세가 가운데. 화면을 누르면 누르기가 먼저
 const tilt = { on: localStorage.getItem('naerimak-tilt') !== '0', ok: 0, a: 0, n: null, t: 0, ask: 0 };
-const roll = e => { if (e.beta == null || e.gamma == null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, an = (((screen.orientation?.angle ?? window.orientation ?? 0) % 360) + 360) % 360 * Math.PI / 180, d = -Math.cos(b) * Math.sin(g) * Math.cos(an) - Math.sin(b) * Math.sin(an); tilt.a = Math.asin(clamp(-d, -1, 1)) * 180 / Math.PI; tilt.ok = 1; tilt.t = performance.now(); };
+const roll = e => { if (e.beta == null || e.gamma == null) return; const b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180, an = (((screen.orientation?.angle ?? window.orientation ?? 0) % 360) + 360) % 360 * Math.PI / 180, d = -Math.cos(b) * Math.sin(g) * Math.cos(an) - Math.sin(b) * Math.sin(an); tilt.a = Math.asin(clamp(-d, -1, 1)) * 180 / Math.PI; if (!tilt.ok) tip(''); tilt.ok = 1; tilt.t = performance.now(); };
 addEventListener('deviceorientation', roll);
 const tiltX = () => { if (!tilt.on || !tilt.ok || performance.now() - tilt.t > 600) return 0; if (tilt.n === null) tilt.n = tilt.a; // 출발 뒤에 허락돼도 그때 자세가 가운데
   const d = tilt.a - tilt.n, m = Math.abs(d); return Math.sign(d) * clamp((m - 3) / 20, 0, 1); }; // 핸들처럼: 3도까지는 가만, 23도면 끝까지
 const askTilt = () => { if (tilt.ask || !tilt.on) return; tilt.ask = 1; const R = window.DeviceOrientationEvent; if (R && typeof R.requestPermission === 'function') R.requestPermission().then(x => { if (x !== 'granted') tilt.ask = 0; }, () => { tilt.ask = 0; }); }; // 아이폰은 처음 누를 때 묻는다
 addEventListener('touchend', askTilt, true); addEventListener('click', askTilt, true);
+// 기울기 신호가 안 오면(같이 하기는 출발을 누르지 않고 시작돼 허락을 못 받았을 수 있다) 알려 주고, 다음에 누를 때 다시 묻는다
+const tip = t => { let e = $('#tip'); if (!e) { e = document.createElement('div'); e.id = 'tip'; e.style.cssText = 'position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 58px);text-align:center;font-weight:700;font-size:16px;color:#fff;text-shadow:0 1px 4px #000;pointer-events:none;z-index:6'; body.append(e); } e.textContent = t; };
+let tipT = 0; const tiltCheck = () => { clearTimeout(tipT); tip(''); tipT = setTimeout(() => { if (state === 'go' && tilt.on && !tilt.ok && matchMedia('(pointer:coarse)').matches) { tilt.ask = 0; tip('화면을 한 번 누르면 기울여 조종이 켜져요'); } }, 4000); };
 const showTilt = () => { $('#tilt').classList.toggle('off', !tilt.on); }; $('#tilt').onclick = () => { tilt.on = !tilt.on; localStorage.setItem('naerimak-tilt', tilt.on ? '1' : '0'); if (tilt.on) { tilt.ask = 0; askTilt(); } showTilt(); $('#tilt').blur(); }; showTilt();
 const cv = $('#c'); cv.addEventListener('pointerdown', e => { touch.set(e.pointerId, e.clientX); setT(); }); cv.addEventListener('pointermove', e => { if (touch.has(e.pointerId)) { touch.set(e.pointerId, e.clientX); setT(); } }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { touch.delete(e.pointerId); setT(); });
 const act = a => { inp.act = a; el.g.classList.toggle('on', !!a); if (a && state === 'go' && !me.big && me.boost > .05) { kick = Math.max(kick, .5); snd.whoosh(.5); } }; el.g.addEventListener('pointerdown', e => { e.preventDefault(); try { el.g.setPointerCapture(e.pointerId); } catch { } act(1); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.g.addEventListener(n, () => act(0));
@@ -244,7 +247,7 @@ if (IOS && !ALONE && !KAKAO) { // 아이폰 사파리: 위로 쓸어 올려 주�
   let shut = false; const IPH = /iPhone|iPod/.test(UA); if (IPH) { document.documentElement.classList.add('sc'); history.scrollRestoration = 'manual'; }
   const hint = () => $('#ios').classList.toggle('on', !shut && (!IPH || scrollY < 12)); hint(); addEventListener('scroll', hint, { passive: true }); addEventListener('resize', hint);
   $('#ios button').onclick = () => { shut = true; hint(); }; }
-function go(fromRoom) { if (state === 'load') return; if (room.on && fromRoom !== true) { if (KAKAO) { openOut(); return; } full(); if (room.host) room.begin(); return; } if (rand && played) { played = false; if (state === 'end') { state = 'menu'; reset(); mode(''); } loadMap(other()).then(() => go(fromRoom)); return; } if (KAKAO) { openOut(); return; } played = true; snd.start(); askTilt(); tilt.n = null; full(); reset(); mode('run'); state = 'go'; count = 3.4; zoneNow = -1; document.activeElement?.blur(); }
+function go(fromRoom) { if (state === 'load') return; if (room.on && fromRoom !== true) { if (KAKAO) { openOut(); return; } askTilt(); full(); if (room.host) room.begin(); return; } if (rand && played) { played = false; if (state === 'end') { state = 'menu'; reset(); mode(''); } loadMap(other()).then(() => go(fromRoom)); return; } if (KAKAO) { openOut(); return; } played = true; snd.start(); askTilt(); tilt.n = null; tiltCheck(); full(); reset(); mode('run'); state = 'go'; count = 3.4; zoneNow = -1; document.activeElement?.blur(); }
 $('#roomB').addEventListener('click', e => { if (KAKAO) { e.stopImmediatePropagation(); openOut(); } else full(); }, true); for (const q of ['#roomP .mk', '#roomP .go']) $(q).addEventListener('click', full, true); // 손님도 누를 때 전체 화면
 $('#start').onclick = () => game === 'circuit' ? toCircuit() : go(); $('#again').onclick = () => go();
 // ── 맵 고르기 ──
@@ -267,7 +270,7 @@ function follow(r, dt) { // 다른 폰의 선수: 받은 자리로 부드럽게,
   if (n.d) { r.down = n.d; r.dt = n.dt; const b = r.bd ||= { q: new THREE.Quaternion(), w: v() }, q = n.b; if (q) { b.s = q[0]; b.u = q[1]; b.y = q[2]; b.q.set(q[3], q[4], q[5], q[6]); b.rest = q[7]; } }
   else if (wasD) { r.down = 0; r.o.body.position.set(0, 0, 0); r.o.body.quaternion.identity(); r.o.pose(0, .3, 0, true); }
 }
-const toMenu = () => { if (state === 'end' || state === 'go') { state = 'menu'; reset(); mode(''); zoneNow = -1; third = 1; } };
+const toMenu = () => { tip(''); if (state === 'end' || state === 'go') { state = 'menu'; reset(); mode(''); zoneNow = -1; third = 1; } };
 function startRoom(slots) { const my = room.slot, order = [my, ...slots.filter(k => k !== my)]; for (let k = 0; k < 6; k++) if (!order.includes(k)) order.push(k); dress(order); R.forEach((r, i) => { r.slot = order[i]; r.net = i > 0 && i < slots.length; r.off = i >= slots.length; r.n = null; }); toMenu(); go(true); }
 function solo() { dress([0, 1, 2, 3, 4, 5]); R.forEach((r, i) => { r.slot = i; r.net = r.off = false; r.n = null; }); }
 const room = makeRoom({
