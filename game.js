@@ -271,15 +271,16 @@ function follow(r, dt) { // 다른 폰의 선수: 받은 자리로 부드럽게,
   else if (wasD) { r.down = 0; r.o.body.position.set(0, 0, 0); r.o.body.quaternion.identity(); r.o.pose(0, .3, 0, true); }
 }
 const toMenu = () => { tip(''); if (state === 'end' || state === 'go') { state = 'menu'; reset(); mode(''); zoneNow = -1; third = 1; } };
-function startRoom(slots) { const my = room.slot, order = [my, ...slots.filter(k => k !== my)]; for (let k = 0; k < 6; k++) if (!order.includes(k)) order.push(k); dress(order); R.forEach((r, i) => { r.slot = order[i]; r.net = i > 0 && i < slots.length; r.off = i >= slots.length; r.n = null; }); toMenu(); go(true); }
-function solo() { dress([0, 1, 2, 3, 4, 5]); R.forEach((r, i) => { r.slot = i; r.net = r.off = false; r.n = null; }); }
+function startRoom(slots) { const my = room.slot, order = [my, ...slots.filter(k => k !== my)]; for (let k = 0; k < 6; k++) if (!order.includes(k)) order.push(k); dress(order); R.forEach((r, i) => { r.slot = order[i]; r.npc = i >= slots.length; r.net = i > 0 && (!r.npc || !room.host); r.off = false; r.n = null; }); toMenu(); go(true); } // 빈자리는 컴퓨터 선수: 방장 폰이 굴리고 손님 폰은 받아서 따라 그린다
+function solo() { dress([0, 1, 2, 3, 4, 5]); R.forEach((r, i) => { r.slot = i; r.net = r.off = r.npc = false; r.n = null; }); }
+const pack = r => ({ s: r.s, u: r.u, y: r.y, v: r.v, vu: r.vu, st: r.st, ln: r.ln, cr: r.cr, fl: r.flip, a: r.air ? 1 : 0, d: r.down || 0, dt: r.dt || 0, bs: r.bs || 0, done: r.done || 0, b: r.down && r.bd ? [r.bd.s, r.bd.u, r.bd.y, r.bd.q.x, r.bd.q.y, r.bd.q.z, r.bd.q.w, r.bd.rest ? 1 : 0] : 0 });
 const room = makeRoom({
   pick: () => ({ map: mapId, diff }), state: () => state, changed: () => { if (room?.on && (state === 'menu' || state === 'load')) { const my = room.slot, order = [my, ...[0, 1, 2, 3, 4, 5].filter(k => k !== my)]; dress(order); R.forEach((r, i) => r.slot = order[i]); reset(); } if (state === 'menu') showPick(); },
   async load(map, d, quiet) { if (map === undefined) { toMenu(); if (rand && played) await loadMap(other()); played = true; return; } if (quiet && state !== 'menu') return; diff = d; D = DIFF[d]; localStorage.setItem('naerimak-diff', d); if (!quiet) toMenu(); if (map !== mapId) await loadMap(map); else showPick(); },
   start: startRoom, toMenu: leaving => { toMenu(); if (leaving) solo(); showPick(); },
-  apply(slot, m) { const r = R.find(o => o.net && o.slot === slot); if (r) { m.at = performance.now(); r.n = m; } },
-  gone(slot) { const r = R.find(o => o.net && o.slot === slot); if (r) { r.net = false; r.off = true; } },
-  stateOf: () => state === 'go' || state === 'end' ? { s: me.s, u: me.u, y: me.y, v: me.v, vu: me.vu, st: me.st, ln: me.ln, cr: me.cr, fl: me.flip, a: me.air ? 1 : 0, d: me.down || 0, dt: me.dt || 0, bs: me.bs || 0, done: me.done || 0, b: me.down && me.bd ? [me.bd.s, me.bd.u, me.bd.y, me.bd.q.x, me.bd.q.y, me.bd.q.z, me.bd.q.w, me.bd.rest ? 1 : 0] : 0 } : null,
+  apply(slot, m) { const now = performance.now(), r = R.find(o => o.net && !o.npc && o.slot === slot); if (r) { m.at = now; r.n = m; } if (m.n && !room.host) for (const [k, q] of m.n) { const c = R.find(o => o.net && o.npc && o.slot === k); if (c) { q.at = now; c.n = q; } } },
+  gone(slot) { const r = R.find(o => o.net && !o.npc && o.slot === slot); if (r) { r.net = false; r.off = true; } },
+  stateOf: () => { if (state !== 'go' && state !== 'end') return null; const m = pack(me); if (room.host) m.n = R.filter(r => r.npc && !r.off).map(r => [r.slot, pack(r)]); return m; },
 });
 async function loadMap(id, first) {
   const m = MAPS.find(q => q.id === id) || MAPS[0]; mapId = m.id; localStorage.setItem('naerimak-map', mapId); state = 'load'; showPick();
