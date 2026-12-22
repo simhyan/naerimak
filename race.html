@@ -43,6 +43,17 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #brk svg{width:40px;height:40px}
 #brk.on{transform:scale(.92)}#brk.on span{background:var(--go)}
 #brk.auto{background:var(--hi)}
+#nbar{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 16px);width:min(44vw,300px);height:12px;transform:translateX(-50%) skewX(-24deg);background:rgba(10,12,16,.55);border:1px solid rgba(255,255,255,.35);border-radius:2px;overflow:hidden;display:none}
+.arc #nbar{display:block}
+#nbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ffd21a,#ff8a00)}
+#nbar.full{box-shadow:0 0 14px #ffb21a}#nbar.on i{background:linear-gradient(90deg,#9ff0ff,#2a7bff)}
+#nos{position:absolute;right:calc(env(safe-area-inset-right) + 20px);bottom:calc(env(safe-area-inset-bottom) + 26px);width:82px;height:82px;border:0;border-radius:50%;padding:6px;pointer-events:auto;touch-action:none;background:rgba(255,255,255,.22);display:none;transition:transform .08s}
+.arc #nos{display:block}
+#nos span{display:grid;place-items:center;width:100%;height:100%;border-radius:50%;background:rgba(12,16,24,.72);color:rgba(255,255,255,.55)}
+#nos svg{width:38px;height:38px}
+#nos.rdy span{background:linear-gradient(#ffc21a,#ff5a00);color:#fff;box-shadow:0 0 18px rgba(255,140,0,.7)}
+#nos.on span{background:linear-gradient(#9ff0ff,#2a7bff);color:#fff}#nos.dn{transform:scale(.92)}
+.arc #brk span{font-size:14px}
 #mute,#tilt{position:absolute;top:calc(env(safe-area-inset-top) + 4px);width:44px;height:44px;border:0;background:none;padding:10px;pointer-events:auto;color:#fff;z-index:5}
 #mute{right:10px}#tilt{right:56px;display:none}@media (pointer:coarse){#tilt{display:block}}#tilt .x{display:none}#tilt.off{opacity:.55}#tilt.off .x{display:block}
 #mute svg,#tilt svg{width:24px;height:24px;display:block}
@@ -65,14 +76,14 @@ h1{margin:0;font-size:clamp(72px,24vw,132px);line-height:.95;font-weight:900;let
 #load b{width:min(60vw,260px);height:4px;border-radius:2px;background:rgba(255,255,255,.18);overflow:hidden}
 #load b i{display:block;height:100%;width:0;background:var(--go)}
 #load p{position:absolute;top:55%;padding:0 24px;text-align:center;font-size:17px}
-@media (orientation:landscape) and (max-height:560px){#top,#end{padding-top:22px}h1{font-size:72px}#rank{font-size:40px}#lap{top:calc(env(safe-area-inset-top) + 62px)}#mini{top:calc(env(safe-area-inset-top) + 116px)}#spd{font-size:36px}.how{display:none}#brk{left:auto;right:calc(env(safe-area-inset-right) + 26px);margin:0}.pick{gap:8px}.big{padding:13px}#diff button{padding:7px 0}}
+@media (orientation:landscape) and (max-height:560px){#top,#end{padding-top:22px}h1{font-size:72px}#rank{font-size:40px}#lap{top:calc(env(safe-area-inset-top) + 62px)}#mini{top:calc(env(safe-area-inset-top) + 116px)}#spd{font-size:36px}.how{display:none}#brk{left:auto;right:calc(env(safe-area-inset-right) + 26px);margin:0}#nos{right:calc(env(safe-area-inset-right) + 32px);bottom:calc(env(safe-area-inset-bottom) + 126px);width:72px;height:72px}#nbar{top:calc(env(safe-area-inset-top) + 10px)}.pick{gap:8px}.big{padding:13px}#diff button{padding:7px 0}}
 button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
 <div id="hit"></div>
-<div id="hud"><div id="rank"></div><div id="lap"></div><canvas id="mini" aria-hidden="true"></canvas><div id="spd"><i></i><span></span><small>km/h</small></div><div id="lights"><i></i><i></i><i></i><i></i><i></i></div><div id="say"></div><div id="draft">슬립스트림</div>
+<div id="hud"><div id="rank"></div><div id="lap"></div><canvas id="mini" aria-hidden="true"></canvas><div id="spd"><i></i><span></span><small>km/h</small></div><div id="lights"><i></i><i></i><i></i><i></i><i></i></div><div id="say"></div><div id="draft">슬립스트림</div><div id="nbar"><i></i></div><button id="nos" aria-label="부스터"><span><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.2 2.5c.4 3-1.6 4.6-3 6.3-1.5 1.8-2.7 3.6-2.7 6a5.5 5.5 0 0 0 11 0c0-2.6-1.3-4.4-2.4-5.6.1 1.6-.6 2.8-1.6 3.3.6-3.6-.5-7.6-1.3-10z"/></svg></span></button>
 <button id="brk" aria-label="브레이크"><span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M5.2 4.6a10.5 10.5 0 0 0 0 14.8M18.8 4.6a10.5 10.5 0 0 1 0 14.8"/><path d="M12 7.5v5.5"/><circle cx="12" cy="16.2" r=".6" fill="currentColor"/></svg></span></button></div>
 <div id="top"><div><h1>서킷</h1><p class="sub">솔숲 서킷 · 3바퀴 · 8대</p></div><div class="pick"><div id="games" class="seg"><button data-g="bike">자전거</button><button class="on">서킷</button></div><p class="how">왼쪽·오른쪽을 눌러 핸들 · 가운데는 브레이크<br>가속은 저절로 돼요</p><div id="cmaps" class="seg"></div><div id="diff"></div><button class="big" id="start">출발</button></div></div>
 <div id="end"><div><h1 id="place"></h1><p id="time"></p></div><div class="pick"><button class="big" id="again">다시</button><button class="small" id="back2">처음으로</button></div></div>

@@ -9,7 +9,8 @@ const mode = c => { body.classList.remove('run', 'done'); if (c) body.classList.
 const QS = new URLSearchParams(location.search), CM = CIRCUITS.find(c => c.id === (QS.get('map') || localStorage.getItem('circuit-map'))) || CIRCUITS[0], MD = (await CM.load()).def; localStorage.setItem('circuit-map', MD.id);
 if (QS.has('d')) localStorage.setItem('circuit-diff', clamp(+QS.get('d') || 0, 0, 2));
 // 맵마다 다른 풍경: 하늘, 해, 언덕 높이, 나무와 잔디 빛
-const LK = Object.assign({ hdr: 'kl48', skyK: 1, fog: .0016, sun: [.555, .741, .377], sunC: [1, .96, .9], sunI: 2.4, amb: 1.1, hill: 34, pine: .8, leaf: null, grass: [1, 1, 1], canopy: [1, 1, 1] }, MD.look);
+const LK = Object.assign({ hdr: 'kl48', skyK: 1, fog: .0016, sun: [.555, .741, .377], sunC: [1, .96, .9], sunI: 2.4, amb: 1.1, hill: 34, pine: .8, tree: 1, leaf: null, grass: [1, 1, 1], canopy: [1, 1, 1] }, MD.look);
+const ARC = !!MD.arcade, TOWN = MD.town || null; // 아케이드: 부스터, 점프대, 드리프트, 스포츠카. TOWN: 출발선 앞뒤의 마을 거리
 const LAPS = MD.laps || 3, HW = 6.5, KW = 1.3, RO = 14.5; // 길 반폭, 연석 폭, 색 띠 끝
 
 // ── 길: 닫힌 곡선을 1미터마다 잘라 둔다. s는 출발선에서 잰 거리, u는 오른쪽(+)으로 잰 옆자리 ──
@@ -29,8 +30,14 @@ const pos = (s, u, o = v()) => { const a = hd(s); return o.set(at(X, s) + Math.c
 const fwd = (s, o = v()) => { const a = hd(s); return o.set(Math.sin(a), 0, -Math.cos(a)); };
 // 구역: 굽이에는 연석, 굽이 바깥에는 색 띠 런오프. 출발 직선에는 피트 벽과 관중석
 const KERB = new Uint8Array(N1), RUNL = new Uint8Array(N1), RUNR = new Uint8Array(N1), BL = new Float32Array(N1), BR = new Float32Array(N1);
-const pit = s => s > L - 110 || s < 330;
-for (let i = 0; i < L; i++) { let a = 0, b = 0, m = 0; for (let k = -45; k <= 45; k += 3) { const q = KV[wi(i + k)]; a = Math.max(a, q); b = Math.min(b, q); if (Math.abs(k) <= 24) m = Math.max(m, Math.abs(q)); } KERB[i] = m > .0045 ? 1 : 0; RUNL[i] = a > .004 ? 1 : 0; RUNR[i] = b < -.004 ? 1 : 0; BL[i] = pit(i) ? 11.5 : RUNL[i] ? 17 : 15.5; BR[i] = pit(i) ? 15.5 : RUNR[i] ? 17 : 15.5; }
+const pit = s => !ARC && (s > L - 110 || s < 330), town = s => !!TOWN && (s > L - TOWN[0] || s < TOWN[1]);
+// 아케이드: 곧은 길에 점프대(길 한쪽 절반), 돌다리. 돌다리 밑은 길가가 좁다
+const straight = (s0, s1, k = .0018) => { for (let s = s0; s <= s1; s += 3) if (Math.abs(KV[wi(Math.round(s))]) > k) return false; return true; };
+const RAMPS = [], BRIDGES = [];
+if (ARC) { for (let s = 330; s < L - 320 && RAMPS.length < 3; s += 10) if (!town(s - 40) && !RAMPS.some(r => Math.abs(r.s0 - s) < 420) && straight(s - 30, s + 50, .004)) RAMPS.push({ s0: s, len: 10, h: 1.5, c: RAMPS.length % 2 ? -2.9 : 2.9, hw: 2.6 });
+  for (let s = 380; s < L - 260 && BRIDGES.length < 2; s += 10) if (!town(s - 40) && !town(s + 40) && !BRIDGES.some(b => Math.abs(b - s) < 700) && !RAMPS.some(r => Math.abs(r.s0 - s) < 70) && straight(s - 40, s + 40, .003)) BRIDGES.push(s); }
+const under = s => BRIDGES.some(b => Math.abs(md(s - b + L / 2) - L / 2) < 28);
+for (let i = 0; i < L; i++) { let a = 0, b = 0, m = 0; for (let k = -45; k <= 45; k += 3) { const q = KV[wi(i + k)]; a = Math.max(a, q); b = Math.min(b, q); if (Math.abs(k) <= 24) m = Math.max(m, Math.abs(q)); } KERB[i] = m > .0045 ? 1 : 0; RUNL[i] = a > .004 ? 1 : 0; RUNR[i] = b < -.004 ? 1 : 0; if (town(i) || under(i)) RUNL[i] = RUNR[i] = 0; BL[i] = pit(i) ? 11.5 : town(i) ? 9.5 : under(i) ? 10.5 : RUNL[i] ? 17 : 15.5; BR[i] = pit(i) ? 15.5 : town(i) ? 9.5 : under(i) ? 10.5 : RUNR[i] ? 17 : 15.5; }
 for (let p = 0; p < 3; p++) for (const A of [BL, BR]) { const o = A.slice(); for (let i = 0; i < L; i++) { let t = 0; for (let k = -5; k <= 5; k++) t += o[wi(i + k)]; A[i] = t / 11; } }
 for (const A of [KERB, RUNL, RUNR, BL, BR]) A[L] = A[0];
 const zoneAt = (A, s) => A[Math.round(md(s))];
@@ -113,17 +120,20 @@ async function build(tk) {
   const kerbM = off(lam({ map: kerbT }), 3), runM = off(lam({ map: runT }), 1);
   band(kerbM, () => [[-HW - KW, .015, 0], [-HW, .05, 1]], { vs: 3, pred: s => zoneAt(KERB, s) });
   band(kerbM, () => [[HW, .05, 0], [HW + KW, .015, 1]], { vs: 3, pred: s => zoneAt(KERB, s) });
-  band(runM, () => [[-RO, .008, 0], [-HW - .05, .008, 1]], { vs: 3, pred: s => zoneAt(RUNL, s) && !pit(s) });
-  band(runM, () => [[HW + .05, .008, 1], [RO, .008, 0]], { vs: 3, pred: s => zoneAt(RUNR, s) && !pit(s) });
+  band(runM, () => [[-RO, .008, 0], [-HW - .05, .008, 1]], { vs: 3, pred: s => zoneAt(RUNL, s) && !pit(s) && !ARC });
+  band(runM, () => [[HW + .05, .008, 1], [RO, .008, 0]], { vs: 3, pred: s => zoneAt(RUNR, s) && !pit(s) && !ARC });
   const grM = lam({ map: gC, normalMap: gN, vertexColors: true }), p = v(); grM.onBeforeCompile = sh => { sh.uniforms.tJ = { value: jung }; sh.vertexShader = 'attribute float fk;varying float vFk;varying vec2 vJ;\n' + sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\nvFk=fk;vJ=position.xz*.03;'); sh.fragmentShader = 'uniform sampler2D tJ;varying float vFk;varying vec2 vJ;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec3 gT=texture2D(map,vMapUv).rgb*mix(vec3(1.),texture2D(map,vMapUv*.13+.31).rgb*2.,.45);vec3 jT=texture2D(tJ,vJ).rgb*.75*mix(vec3(1.),texture2D(tJ,vJ*.21).rgb*2.2,.5);diffuseColor.rgb*=mix(gT,jT,vFk);'); };
   const gcol = (s, u) => { pos(s, u, p); const c = grassC(p.x, p.z, 0), m = Math.floor(s / 14) % 2 ? 1.07 : .93; return c.map(x => x * m * 2.5); };
-  band(grM, s => { const b = at(BL, s); return [[-b - 7, -.32, 0, ...gcol(s, -b - 7)], [-b - 1, -.03, 0, ...gcol(s, -b - 1)], [-HW + .1, -.03, 0, ...gcol(s, -HW)]]; }, { color: true, wuv: 5 });
-  band(grM, s => { const b = at(BR, s); return [[HW - .1, -.03, 0, ...gcol(s, HW)], [b + 1, -.03, 0, ...gcol(s, b + 1)], [b + 7, -.32, 0, ...gcol(s, b + 7)]]; }, { color: true, wuv: 5 });
+  band(grM, s => { const b = at(BL, s); return [[-b - 7, -.32, 0, ...gcol(s, -b - 7)], [-b - 1, -.03, 0, ...gcol(s, -b - 1)], [-HW + .1, -.03, 0, ...gcol(s, -HW)]]; }, { color: true, wuv: 5, pred: s => !town(s) });
+  band(grM, s => { const b = at(BR, s); return [[HW - .1, -.03, 0, ...gcol(s, HW)], [b + 1, -.03, 0, ...gcol(s, b + 1)], [b + 7, -.32, 0, ...gcol(s, b + 7)]]; }, { color: true, wuv: 5, pred: s => !town(s) });
   tk();
   // 가드레일과 기둥
   const railM = new THREE.MeshStandardMaterial({ color: C(.62, .64, .66), metalness: .6, roughness: .4, side: THREE.DoubleSide });
-  band(railM, s => [[-at(BL, s), .82, 0], [-at(BL, s), .42, 1]], { pred: s => !pit(s) }); band(railM, s => [[at(BR, s), .42, 0], [at(BR, s), .82, 1]]);
-  { const n = Math.ceil(L / 4) * 2, m = new THREE.InstancedMesh(new THREE.BoxGeometry(.12, .8, .12), lam({ color: C(.35, .36, .38) }), n), o = new THREE.Object3D(); let k = 0; for (let s = 0; s < L; s += 4) for (const e of [-1, 1]) { if (e < 0 && pit(s)) continue; pos(s, e * ((e < 0 ? at(BL, s) : at(BR, s)) + .12), o.position); o.position.y += .4; o.rotation.y = -hd(s); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); } m.count = k; world.add(m); }
+  if (ARC) { // 아케이드: 낮은 돌담
+    const [sC, sN] = await Promise.all([tex('stone_c'), tex('stone_n', true, true)]), wM = new THREE.MeshStandardMaterial({ map: sC, normalMap: sN, roughness: 1, color: C(1, .9, .78), side: THREE.DoubleSide }), ok = s => !town(s);
+    band(wM, s => [[-at(BL, s), -.2, .3], [-at(BL, s), .9, 0], [-at(BL, s) - .55, .9, .15], [-at(BL, s) - .55, -.3, .45]], { vs: 3.2, pred: ok }); band(wM, s => [[at(BR, s) + .55, -.3, .45], [at(BR, s) + .55, .9, .15], [at(BR, s), .9, 0], [at(BR, s), -.2, .3]], { vs: 3.2, pred: ok });
+  } else { band(railM, s => [[-at(BL, s), .82, 0], [-at(BL, s), .42, 1]], { pred: s => !pit(s) }); band(railM, s => [[at(BR, s), .42, 0], [at(BR, s), .82, 1]]);
+  { const n = Math.ceil(L / 4) * 2, m = new THREE.InstancedMesh(new THREE.BoxGeometry(.12, .8, .12), lam({ color: C(.35, .36, .38) }), n), o = new THREE.Object3D(); let k = 0; for (let s = 0; s < L; s += 4) for (const e of [-1, 1]) { if (e < 0 && pit(s)) continue; pos(s, e * ((e < 0 ? at(BL, s) : at(BR, s)) + .12), o.position); o.position.y += .4; o.rotation.y = -hd(s); o.updateMatrix(); m.setMatrixAt(k++, o.matrix); } m.count = k; world.add(m); } }
   // 피트 길과 피트 벽
   band(off(lam({ map: asph, color: C(.5, .51, .54) }), 1), () => [[-25, -.01, 0], [-11.9, -.01, 2]], { vs: 6.5, pred: s => pit(s) && s > 20 && s < 300 });
   band(lam({ color: C(.78, .78, .76), side: THREE.DoubleSide }), s => [[-at(BL, s), 1.15, 0], [-at(BL, s), -.05, 1]], { pred: s => pit(s) });
@@ -136,22 +146,22 @@ async function build(tk) {
     const m = meshOf(P, I, Cc, U, grM); m.geometry.setAttribute('fk', new THREE.Float32BufferAttribute(FK, 1)); m.renderOrder = -1; }
   // 나무: 바늘잎 나무가 많고 넓은잎 나무가 섞인다
   { const R = rnd(9127), q = v(), SP = [{ T: IMP.fir, l: [] }, { T: IMP.leaf, l: [] }]; let t = 0;
-    const put = (x, z, n) => { const d = n[0], s = n[2] ?? 0; if (d < 23 || d > 380) return; if (pit(s) && d < 75) return; const pn = R() < LK.pine, sp = SP[pn ? 0 : 1], row = R() * sp.T.trees.length | 0, k = sp.T.k[row] * (.75 + R() * .5 + ss(40, 200, d) * .2), tn = !pn && LK.leaf ? LK.leaf[R() * LK.leaf.length | 0] : [1, 1, 1], c = .85 + R() * .3; sp.l.push(x, terrain(x, z, n) - .25, z, R() * TAU, k, row, tn[0] * c, tn[1] * c, tn[2] * c); };
-    for (; t < 9000; t++) { const s = R() * L, e = R() < .5 ? -1 : 1, d = (e < 0 ? at(BL, s) : at(BR, s)) + 8 + -Math.log(1 - R() * .995) * 42; pos(s, e * d, q); q.x += (R() - .5) * 8; q.z += (R() - .5) * 8; if (fbm(q.x * .006, q.z * .006, 2) > .28 && R() < .7) continue; put(q.x, q.z, near(q.x, q.z)); if ((t & 511) === 0) { tk(); await wait(); } }
+    const put = (x, z, n) => { const d = n[0], s = n[2] ?? 0; if (d < 23 || d > 380) return; if (pit(s) && d < 75) return; if (town(s) && d < 50) return; const pn = R() < LK.pine, sp = SP[pn ? 0 : 1], row = R() * sp.T.trees.length | 0, k = sp.T.k[row] * (.75 + R() * .5 + ss(40, 200, d) * .2), tn = !pn && LK.leaf ? LK.leaf[R() * LK.leaf.length | 0] : [1, 1, 1], c = .85 + R() * .3; sp.l.push(x, terrain(x, z, n) - .25, z, R() * TAU, k, row, tn[0] * c, tn[1] * c, tn[2] * c); };
+    for (; t < 9000 * LK.tree; t++) { const s = R() * L, e = R() < .5 ? -1 : 1, d = (e < 0 ? at(BL, s) : at(BR, s)) + 8 + -Math.log(1 - R() * .995) * 42; pos(s, e * d, q); q.x += (R() - .5) * 8; q.z += (R() - .5) * 8; if (fbm(q.x * .006, q.z * .006, 2) > .28 && R() < .7) continue; put(q.x, q.z, near(q.x, q.z)); if ((t & 511) === 0) { tk(); await wait(); } }
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < L; i++) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
-    for (t = 0; t < 2600; t++) { const x = mix(x0 - 380, x1 + 380, R()), z = mix(z0 - 380, z1 + 380, R()); put(x, z, near(x, z)); }
+    for (t = 0; t < 2600 * LK.tree; t++) { const x = mix(x0 - 380, x1 + 380, R()), z = mix(z0 - 380, z1 + 380, R()); put(x, z, near(x, z)); }
     const fir = await impostor(SP[0], 'imp_fir', 0), leaf = await impostor(SP[1], 'imp_leaf', 1); world.add(fir, leaf);
     const o = new THREE.Object3D();
     // 숲 가장자리 덤불
-    { const bt = await tex('bush', false), bm = soft(lam({ map: bt, alphaTest: .5, side: THREE.DoubleSide, color: C(.46, .5, .42) })), bl = []; for (let i = 0; i < 2600; i++) { const s = R() * L, e = R() < .5 ? -1 : 1, d = (e < 0 ? at(BL, s) : at(BR, s)) + 3 + R() * 26; if (pit(s) && d < 60) continue; pos(s, e * d, q); const n = near(q.x, q.z); if (n[0] < 18) continue; bl.push([q.x, terrain(q.x, q.z, n) - .15, q.z, 1.6 + R() * 2.4, R() * TAU, R() * 4 | 0]); } for (let c4 = 0; c4 < 4; c4++) { const l = bl.filter(b => b[5] === c4), geo = treeGeo(1), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (c4 + uv.getX(i) * 2) / 4); const m = new THREE.InstancedMesh(geo, bm, l.length); l.forEach(([x, y, z, k, r], i) => { o.position.set(x, y, z); o.rotation.set(0, r, 0); o.scale.set(k * 1.9, k, k * 1.9); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); world.add(m); } }
+    { const bt = await tex('bush', false), bm = soft(lam({ map: bt, alphaTest: .5, side: THREE.DoubleSide, color: C(.46, .5, .42) })), bl = []; for (let i = 0; i < 2600; i++) { const s = R() * L, e = R() < .5 ? -1 : 1, d = (e < 0 ? at(BL, s) : at(BR, s)) + 3 + R() * 26; if ((pit(s) || town(s)) && d < 60) continue; pos(s, e * d, q); const n = near(q.x, q.z); if (n[0] < 18) continue; bl.push([q.x, terrain(q.x, q.z, n) - .15, q.z, 1.6 + R() * 2.4, R() * TAU, R() * 4 | 0]); } for (let c4 = 0; c4 < 4; c4++) { const l = bl.filter(b => b[5] === c4), geo = treeGeo(1), uv = geo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setX(i, (c4 + uv.getX(i) * 2) / 4); const m = new THREE.InstancedMesh(geo, bm, l.length); l.forEach(([x, y, z, k, r], i) => { o.position.set(x, y, z); o.rotation.set(0, r, 0); o.scale.set(k * 1.9, k, k * 1.9); o.updateMatrix(); m.setMatrixAt(i, o.matrix); }); m.computeBoundingSphere(); world.add(m); } }
     tk(); }
   // 출발 직선: 오른쪽 관중석, 왼쪽 피트 건물, 머리 위 출발 신호
   { const s0 = 40, s1 = 220, a = hd((s0 + s1) / 2), g = new THREE.Group(), ln = s1 - s0, mid = pos((s0 + s1) / 2, 0); g.position.copy(mid); g.rotation.y = -a; world.add(g); // 로컬: x 오른쪽, -z 앞
     const box = (w, h, d, x, y, z, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); g.add(o); return o; };
     const con = lam({ color: C(.7, .71, .72) }), seat = lam({ color: C(.2, .32, .55) }), dark = lam({ color: C(.08, .09, .1) }), glass = new THREE.MeshStandardMaterial({ color: C(.12, .16, .2), metalness: .8, roughness: .15 }), roof = lam({ color: C(.85, .86, .87) });
-    for (let r = 0; r < 12; r++) { const x = 21 + r * 1.05, y = .6 + r * .55; box(1.05, .55, ln, x, y - .3, 0, r % 2 ? seat : con); const pl = new THREE.Mesh(new THREE.PlaneGeometry(ln, 1.05), lam({ map: crowdT, alphaTest: .45, side: THREE.DoubleSide })); const uv = pl.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ln / 7, .5 * ((r % 2) + uv.getY(i))); crowdT.wrapS = THREE.RepeatWrapping; pl.position.set(x + .15, y + .5, 0); pl.rotation.y = -Math.PI / 2; g.add(pl); }
+    if (!ARC) { for (let r = 0; r < 12; r++) { const x = 21 + r * 1.05, y = .6 + r * .55; box(1.05, .55, ln, x, y - .3, 0, r % 2 ? seat : con); const pl = new THREE.Mesh(new THREE.PlaneGeometry(ln, 1.05), lam({ map: crowdT, alphaTest: .45, side: THREE.DoubleSide })); const uv = pl.geometry.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * ln / 7, .5 * ((r % 2) + uv.getY(i))); crowdT.wrapS = THREE.RepeatWrapping; pl.position.set(x + .15, y + .5, 0); pl.rotation.y = -Math.PI / 2; g.add(pl); }
     box(2, 13, ln, 34.5, 6.5, 0, con); box(14, 4, ln, 27, -1.9, 0, con); box(14, 3, ln + 40, -31, -1.4, -10, con); box(16, .4, ln + 4, 26, 14.5, 0, roof); for (let z = -ln / 2; z <= ln / 2; z += 20) box(.5, 14, .5, 33.5, 7, z, con);
-    box(14, 9, ln + 40, -31, 4.5, -10, con); box(14.4, 2.6, ln + 40.4, -31, 7.2, -10, glass); for (let z = -ln / 2 - 26; z < ln / 2 + 8; z += 12) box(.3, 4.2, 8.5, -23.9, 2.1, z, dark); box(16, .5, ln + 44, -30, 9.25, -10, roof);
+    box(14, 9, ln + 40, -31, 4.5, -10, con); box(14.4, 2.6, ln + 40.4, -31, 7.2, -10, glass); for (let z = -ln / 2 - 26; z < ln / 2 + 8; z += 12) box(.3, 4.2, 8.5, -23.9, 2.1, z, dark); box(16, .5, ln + 44, -30, 9.25, -10, roof); }
     const gs = pos(0, 0), gg = new THREE.Group(); gg.position.copy(gs); gg.rotation.y = -hd(0); world.add(gg); const gm = lam({ color: C(.18, .19, .21) });
     for (const e of [-1, 1]) { const o = new THREE.Mesh(new THREE.BoxGeometry(.7, 8, .7), gm); o.position.set(e * 11, 4, 0); gg.add(o); }
     const bar = new THREE.Mesh(new THREE.BoxGeometry(23, 1.6, .9), gm); bar.position.set(0, 7.6, 0); gg.add(bar);
@@ -159,8 +169,8 @@ async function build(tk) {
     for (let i = 0; i < 5; i++) { const o = new THREE.Mesh(new THREE.CircleGeometry(.32, 16), new THREE.MeshBasicMaterial({ color: 0x220606, fog: false })); o.position.set(-2.4 + i * 1.2, 6.2, .47); gg.add(o); const bk = new THREE.Mesh(new THREE.BoxGeometry(.9, 1.1, .4), gm); bk.position.set(o.position.x, 6.25, .3); gg.add(bk); LAMPS.push(o); }
   }
   // 광고판: 가드레일 뒤
-  { const P = [], U = [], I = [], R = rnd(311), p0 = v(), p1 = v(); let k = 0; for (let s = 360; s < L - 140; s += 34 + R() * 30) { if (Math.abs(kap(s)) > .006) continue; const e = R() < .5 ? -1 : 1, b = (e < 0 ? at(BL, s) : at(BR, s)) + 2.2, w = 9, row = R() * 4 | 0; pos(s - w / 2, e * b, p0); pos(s + w / 2, e * b, p1); const y0 = ty(s) + .2, y1 = y0 + 2.1; P.push(p0.x, y0, p0.z, p1.x, y0, p1.z, p1.x, y1, p1.z, p0.x, y1, p0.z); const v0 = 1 - (row + 1) / 4 + .01, v1 = 1 - row / 4 - .01, flip = e > 0; U.push(flip ? 0 : 1, v0, flip ? 1 : 0, v0, flip ? 1 : 0, v1, flip ? 0 : 1, v1); I.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4; } meshOf(P, I, null, U, lam({ map: boardT, side: THREE.DoubleSide })); }
-  tk();
+  { const P = [], U = [], I = [], R = rnd(311), p0 = v(), p1 = v(); let k = 0; for (let s = 360; s < L - 140; s += 34 + R() * 30) { if (Math.abs(kap(s)) > .006 || town(s) || under(s) || RAMPS.some(r => Math.abs(s - r.s0) < 30)) continue; const e = R() < .5 ? -1 : 1, b = (e < 0 ? at(BL, s) : at(BR, s)) + 2.2, w = 9, row = R() * 4 | 0; pos(s - w / 2, e * b, p0); pos(s + w / 2, e * b, p1); const y0 = ty(s) + .2, y1 = y0 + 2.1; P.push(p0.x, y0, p0.z, p1.x, y0, p1.z, p1.x, y1, p1.z, p0.x, y1, p0.z); const v0 = 1 - (row + 1) / 4 + .01, v1 = 1 - row / 4 - .01, flip = e > 0; U.push(flip ? 0 : 1, v0, flip ? 1 : 0, v0, flip ? 1 : 0, v1, flip ? 0 : 1, v1); I.push(k, k + 1, k + 2, k, k + 2, k + 3); k += 4; } meshOf(P, I, null, U, lam({ map: boardT, side: THREE.DoubleSide })); }
+  tk(); if (ARC) await arcadeWorld(tex, off);
 }
 const LAMPS = [];
 // 빛을 위에서 고르게 받게: 판의 뒷면도 앞면처럼 밝게
@@ -274,6 +284,127 @@ function makeCar(lv, mine) {
   scene.add(g); return { g, b, W, rl, lm, sh, glow };
 }
 
+// ── 아케이드 차: 바퀴를 덮은 낮고 넓은 스포츠카. 앞은 -z. 부스터를 쓰면 배기구 두 개에서 불꽃이 나온다 ──
+const flameG = (() => { const g = new THREE.ConeGeometry(.1, 1, 14, 6, true); g.rotateX(Math.PI / 2); g.translate(0, 0, .5); const p = g.attributes.position, c = []; for (let i = 0; i < p.count; i++) { const k = Math.pow(1 - clamp(p.getZ(i), 0, 1), 1.6); c.push(k, k, k); } g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); return g; })();
+const fireM = new THREE.MeshBasicMaterial({ vertexColors: true, color: C(1.7, .62, .14), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide, toneMapped: true }), coreM = fireM.clone(); coreM.color = C(.45, .85, 2.4);
+function makeGT(lv, mine) {
+  const g = new THREE.Group(), b = new THREE.Group(); g.add(b);
+  // 몸통 무늬: 윗면 가운데(uv 가로 .25)로 두 줄, 아랫면은 어둡게
+  const bodyT = cvT(512, 512, (q, w, h) => { q.fillStyle = lv.main; q.fillRect(0, 0, w, h); q.fillStyle = lv.acc; q.fillRect(w * .2, 0, w * .032, h); q.fillRect(w * .268, 0, w * .032, h); q.fillStyle = 'rgba(0,0,0,.6)'; q.fillRect(w * .6, 0, w * .3, h); q.fillStyle = lv.acc; q.fillRect(w * .02, 0, w * .012, h); q.fillRect(w * .468, 0, w * .012, h); }, false);
+  const paint = (c, map) => new THREE.MeshPhysicalMaterial({ color: map ? 0xffffff : c, ...(map ? { map } : {}), roughness: .26, metalness: .25, clearcoat: 1, clearcoatRoughness: .04, envMapIntensity: 1.4 }), pm = paint(lv.main), bm = paint(0, bodyT), am = paint(lv.acc);
+  const lm = new THREE.MeshBasicMaterial({ color: 0xff2a1a, fog: false }), dark = new THREE.MeshStandardMaterial({ color: 0x08090b, roughness: .55 }), glass = new THREE.MeshPhysicalMaterial({ color: 0x06080b, roughness: .04, metalness: .5, clearcoat: 1, envMapIntensity: 1.6 }), head = new THREE.MeshBasicMaterial({ color: C(3, 3, 2.8) }), metal = new THREE.MeshStandardMaterial({ color: 0x8a8d92, metalness: 1, roughness: .3 });
+  const add = (geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); b.add(o); return o; };
+  const rod = (a, c, r, m = carbon) => { const A = v(...a), B = v(...c), l = A.distanceTo(B), o = add(new THREE.CylinderGeometry(r, r, l, 8), m); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(v(0, 1, 0), B.clone().sub(A).normalize()); return o; };
+  // 바닥과 몸통(바퀴 사이는 좁고, 바퀴 위는 따로 불룩한 덮개)
+  add(new THREE.BoxGeometry(1.5, .06, 4.1), carbon, 0, .16, 0);
+  add(loft([{ z: -2.32, w: .6, h: .08, y: .38, n: 3, f: .5 }, { z: -2.12, w: .76, h: .16, y: .42, n: 3.4, f: .6 }, { z: -1.5, w: .8, h: .2, y: .48, n: 3.6, f: .6 }, { z: -.75, w: .82, h: .25, y: .53, n: 3.6, f: .6 }, { z: 0, w: .86, h: .28, y: .55, n: 3.8, f: .6 }, { z: .8, w: .88, h: .3, y: .57, n: 3.8, f: .6 }, { z: 1.6, w: .85, h: .3, y: .6, n: 3.6, f: .6 }, { z: 2.15, w: .8, h: .26, y: .61, n: 3.4, f: .6 }, { z: 2.34, w: .7, h: .2, y: .62, n: 3, f: .6 }], { seg: 36, steps: 60 }), bm);
+  for (const e of [-1, 1]) {
+    add(loft([{ z: -2.12, w: .1, h: .07, y: .55, x: e * .72, n: 2.6, f: .95 }, { z: -1.9, w: .22, h: .18, y: .6, x: e * .8, n: 3, f: .97 }, { z: -1.45, w: .25, h: .22, y: .62, x: e * .82, n: 3.2, f: .97 }, { z: -1.0, w: .22, h: .18, y: .6, x: e * .8, n: 3, f: .97 }, { z: -.6, w: .08, h: .07, y: .56, x: e * .76, n: 2.6, f: .95 }], { seg: 24, steps: 30 }), pm);
+    add(loft([{ z: .45, w: .08, h: .08, y: .6, x: e * .78, n: 2.6, f: .95 }, { z: .9, w: .25, h: .22, y: .66, x: e * .83, n: 3, f: .97 }, { z: 1.35, w: .29, h: .27, y: .68, x: e * .85, n: 3.2, f: .97 }, { z: 1.85, w: .26, h: .23, y: .66, x: e * .84, n: 3, f: .97 }, { z: 2.3, w: .12, h: .12, y: .62, x: e * .78, n: 2.6, f: .95 }], { seg: 24, steps: 30 }), pm);
+    add(new THREE.BoxGeometry(.08, .14, 1.2), carbon, e * .86, .3, -.05); add(new THREE.BoxGeometry(.04, .2, .4), dark, e * .9, .58, .55, 0, e * .2, 0); // 옆 문턱, 공기 흡입구
+    add(new THREE.CapsuleGeometry(.05, .1, 4, 10), pm, e * .7, .92, -.62, 0, 0, Math.PI / 2); rod([e * .55, .86, -.6], [e * .66, .91, -.62], .015); // 거울
+    add(new THREE.BoxGeometry(.32, .05, .14), head, e * .6, .55, -2.06, 0, e * .35, 0); // 앞등
+  }
+  // 유리 지붕, 지붕, 엔진 덮개와 통풍 구멍
+  add(loft([{ z: -1.0, w: .44, h: .05, y: .78, n: 2.4, f: .9 }, { z: -.62, w: .6, h: .2, y: .84, n: 2.6, f: .95 }, { z: 0, w: .64, h: .27, y: .86, n: 2.8, f: .95 }, { z: .7, w: .58, h: .21, y: .86, n: 2.6, f: .95 }, { z: 1.1, w: .4, h: .05, y: .84, n: 2.4, f: .9 }], { seg: 28, steps: 36 }), glass);
+  add(loft([{ z: -.45, w: .36, h: .02, y: 1.09, n: 2.4 }, { z: .1, w: .48, h: .045, y: 1.1, n: 2.6 }, { z: .62, w: .42, h: .03, y: 1.07, n: 2.4 }], { seg: 24, steps: 20 }), bm);
+  add(loft([{ z: .95, w: .46, h: .03, y: .86, n: 3 }, { z: 1.4, w: .56, h: .07, y: .88, n: 3.2 }, { z: 2.0, w: .58, h: .06, y: .87, n: 3.2 }, { z: 2.3, w: .5, h: .02, y: .86, n: 3 }], { seg: 24, steps: 24 }), bm);
+  for (let i = 0; i < 4; i++) add(new THREE.BoxGeometry(.7, .02, .05), dark, 0, .945, 1.35 + i * .14);
+  // 뒷날개: 높은 기둥 둘 위로 넓은 날개, 끝판
+  add(wingGeo(.42, .1, 1.9, .07), carbon, 0, 1.24, 1.9, -.06); add(new THREE.BoxGeometry(1.9, .012, .02), am, 0, 1.31, 2.32);
+  for (const e of [-1, 1]) { add(plateGeo([[0, 0], [.56, 0], [.56, .26], [0, .2]], .02), carbon, e * .95, 1.14, 1.86); rod([e * .42, .88, 1.95], [e * .42, 1.24, 2.05], .03); }
+  // 뒤: 어두운 판, 디퓨저, 빨간 등, 배기구 둘
+  add(new THREE.BoxGeometry(1.5, .3, .06), dark, 0, .44, 2.33); add(new THREE.BoxGeometry(1.4, .04, .5), carbon, 0, .2, 2.15, -.3); for (const e of [-.5, -.17, .17, .5]) add(new THREE.BoxGeometry(.02, .16, .45), carbon, e, .22, 2.2, -.3);
+  const rl = add(new THREE.BoxGeometry(.5, .05, .03), lm, -.52, .74, 2.33); add(new THREE.BoxGeometry(.5, .05, .03), lm, .52, .74, 2.33); add(new THREE.BoxGeometry(.5, .022, .03), lm, 0, .76, 2.33);
+  for (const e of [-1, 1]) { add(new THREE.CylinderGeometry(.075, .075, .2, 16, 1, true), metal, e * .2, .42, 2.32, Math.PI / 2); add(new THREE.CircleGeometry(.07, 16), dark, e * .2, .42, 2.31); }
+  // 앞: 낮은 립, 흡입구
+  add(new THREE.BoxGeometry(1.7, .04, .3), carbon, 0, .15, -2.2); add(new THREE.BoxGeometry(1.1, .14, .05), dark, 0, .33, -2.3);
+  // 바퀴: 열 갈래 휠, 큰 브레이크 원판과 색 캘리퍼
+  const tyreG = (r, w) => { const h = w / 2, pr = [[.24, -h + .02], [r - .06, -h], [r - .02, -h + .03], [r, -h + .08], [r, h - .08], [r - .02, h - .03], [r - .06, h], [.24, h - .02]].map(([x, y]) => new THREE.Vector2(x, y)); const t = new THREE.LatheGeometry(pr, 40); t.rotateZ(Math.PI / 2); return t; };
+  const W = [[-.86, -1.45, .36, .3], [.86, -1.45, .36, .3], [-.87, 1.35, .37, .34], [.87, 1.35, .37, .34]].map(([x, z, r, w]) => { const pv = new THREE.Group(), wh = new THREE.Group(); pv.position.set(x, r, z); pv.add(wh); b.add(pv); wh.add(new THREE.Mesh(tyreG(r, w), tyreM)); const e = Math.sign(x);
+    const rim = new THREE.Mesh(new THREE.CylinderGeometry(.25, .25, w - .04, 28, 1, true), rimM); rim.rotation.z = Math.PI / 2; wh.add(rim);
+    for (let k = 0; k < 10; k++) { const sp = new THREE.Mesh(new THREE.BoxGeometry(.03, .22, .035), metal); sp.position.x = e * (w / 2 - .03); sp.rotation.x = k / 10 * TAU; sp.translateY(.12); wh.add(sp); }
+    const disc = new THREE.Mesh(new THREE.CylinderGeometry(.2, .2, .03, 24), metal); disc.rotation.z = Math.PI / 2; disc.position.x = e * (w / 2 - .12); wh.add(disc);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(.05, .05, .05, 12), metal); hub.rotation.z = Math.PI / 2; hub.position.x = e * (w / 2 - .02); wh.add(hub);
+    const cal = new THREE.Mesh(new THREE.BoxGeometry(.06, .16, .12), am); cal.position.set(x + e * (w / 2 - .1), r + .13, z + .06); b.add(cal);
+    return { pv, wh }; });
+  const blob = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 5.8), blobM); blob.rotation.x = -Math.PI / 2; blob.renderOrder = 2; const sh = new THREE.Group(); sh.add(blob); scene.add(sh);
+  // 글씨: 문과 보닛에 번호, 뒤판에 이름
+  const no = LIVERY.indexOf(lv) * 7 % 90 + 3, txt = (w, h, f) => new THREE.MeshBasicMaterial({ map: cvT(w, h, f, false), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  const numT = txt(128, 128, (q) => { q.fillStyle = '#fff'; q.beginPath(); q.arc(64, 64, 58, 0, TAU); q.fill(); q.fillStyle = '#111'; q.font = '900 74px "Arial Black",Pretendard,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText(no, 64, 70); });
+  for (const e of [-1, 1]) { const n = new THREE.Mesh(new THREE.PlaneGeometry(.34, .34), numT); n.position.set(e * .875, .55, -.2); n.rotation.y = e * Math.PI / 2; b.add(n); }
+  const nn = new THREE.Mesh(new THREE.PlaneGeometry(.3, .3), numT); nn.rotation.x = -Math.PI / 2 + .12; nn.position.set(0, .71, -1.4); b.add(nn);
+  const bk = new THREE.Mesh(new THREE.PlaneGeometry(.7, .13), txt(512, 96, (q, w, h) => { q.fillStyle = '#fff'; q.font = 'italic 900 70px "Arial Black",Pretendard,sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('NAERIMAK', w / 2, h / 2 + 4); })); bk.position.set(0, .5, 2.365); b.add(bk);
+  b.traverse(o => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
+  // 불꽃: 바깥은 주황, 속은 파랑
+  const fl = new THREE.Group(); fl.position.set(0, .42, 2.4); b.add(fl); for (const e of [-1, 1]) { const o = new THREE.Mesh(flameG, fireM); o.position.x = e * .2; o.frustumCulled = false; fl.add(o); const c2 = new THREE.Mesh(flameG, coreM); c2.position.x = e * .2; c2.scale.set(.5, .5, .55); c2.frustumCulled = false; fl.add(c2); } fl.visible = false;
+  if (mine) g.traverse(o => o.layers.set(1));
+  scene.add(g); return { g, b, W, rl, lm, sh, glow: null, fl };
+}
+
+// ── 아케이드 풍경: 출발선 앞뒤 돌집 마을, 성탑, 돌다리, 사이프러스, 점프대, 굽이 화살표, 깃발 줄, 열기구 ──
+const BAL = [];
+// 상자(겉면 uv를 크기에 맞춰 늘림)
+const boxG = (sx, sy, sz, ku, kv = ku) => { const g = new THREE.BoxGeometry(sx, sy, sz), uv = g.attributes.uv; for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k, [a, c] = f < 2 ? [sz, sy] : f < 4 ? [sx, sz] : [sx, sy]; uv.setXY(i, uv.getX(i) * a / ku, uv.getY(i) * c / kv); } return g; };
+// 여러 덩어리를 한 덩어리로. 덩어리마다 userData.c 색
+const geoJoin = list => { let n = 0; const G = list.map(g0 => { const g = g0.index ? g0.toNonIndexed() : g0; if (!g.attributes.normal) g.computeVertexNormals(); n += g.attributes.position.count; return [g, g0.userData.c || [1, 1, 1]]; }); const P = new Float32Array(n * 3), N = new Float32Array(n * 3), U = new Float32Array(n * 2), Cc = new Float32Array(n * 3); let o = 0;
+  for (const [g, c] of G) { const k = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); U.set(g.attributes.uv.array, o * 2); for (let i = 0; i < k; i++) Cc.set(c, (o + i) * 3); o += k; }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.BufferAttribute(U, 2)); g.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); g.computeBoundingSphere(); return g; };
+const place3 = (g, x, y, z, a) => { g.rotateY(-a); g.translate(x, y, z); return g; };
+async function arcadeWorld(tex, off) {
+  const R = rnd(4711), q = v();
+  const [plas, stuN, roofC, roofN, stoneC, stoneN, cobC, cobN] = await Promise.all([tex('plaster_c'), tex('stucco_n', true, true), tex('roof_c'), tex('roof_n', true, true), tex('stone_c'), tex('stone_n', true, true), tex('cobble_c'), tex('cobble_n', true, true)]);
+  // 마을 길: 길과 집 사이 돌 깐 보도
+  const cobM = off(new THREE.MeshStandardMaterial({ map: cobC, normalMap: cobN, roughness: .95, color: C(.95, .9, .84) }), 1);
+  band(cobM, s => [[-at(BL, s) - 1.6, .03, 0], [-HW - .02, .03, 1]], { wuv: 2.2, pred: town }); band(cobM, s => [[HW + .02, .03, 0], [at(BR, s) + 1.6, .03, 1]], { wuv: 2.2, pred: town });
+  // 집: 벽(창과 덧문), 기와 박공 지붕
+  const facT = cvT(512, 512, (g, w, h) => { g.drawImage(plas.image, 0, 0, w, h); g.fillStyle = 'rgba(255,244,222,.45)'; g.fillRect(0, 0, w, h); g.fillStyle = '#d8ccb2'; g.fillRect(150, 386, 212, 20); g.fillRect(158, 100, 196, 16); g.fillStyle = '#16130f'; g.fillRect(188, 116, 136, 270); g.fillStyle = 'rgba(150,180,200,.22)'; g.fillRect(192, 120, 60, 262); g.fillStyle = '#3a342c'; g.fillRect(253, 116, 6, 270); g.fillRect(188, 236, 136, 6); for (const x of [122, 324]) { g.fillStyle = '#5b7650'; g.fillRect(x, 112, 66, 278); g.fillStyle = 'rgba(0,0,0,.3)'; for (let y = 118; y < 386; y += 12) g.fillRect(x + 5, y, 56, 4); } });
+  const walls = [], roofs = [], stones = [], TINT = [[1, .84, .6], [1, .78, .64], [1, .95, .84], [.95, .7, .52], [1, .9, .72], [.92, .62, .48]];
+  const house = (cx, cy, cz, a, w, d, h, c) => { const bx = boxG(d, h, w, 3.2, 3); bx.translate(0, h / 2, 0); bx.userData.c = c; walls.push(place3(bx, cx, cy, cz, a));
+    const rh = d * .28, o = .5, x0 = -d / 2 - o, x1 = d / 2 + o, z0 = -w / 2 - .35, z1 = w / 2 + .35, y0 = h - o * .56, yr = h + rh, sl = Math.hypot(d / 2 + o, rh + o * .56) / 2.4;
+    const P = [x0, y0, z0, 0, yr, z0, 0, yr, z1, x0, y0, z0, 0, yr, z1, x0, y0, z1, x1, y0, z1, 0, yr, z1, 0, yr, z0, x1, y0, z1, 0, yr, z0, x1, y0, z0], U = []; for (let i = 0; i < P.length; i += 3) U.push(P[i + 2] / 2.4, P[i] === 0 ? sl : 0);
+    const rg = new THREE.BufferGeometry(); rg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rg.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); rg.computeVertexNormals(); roofs.push(place3(rg, cx, cy, cz, a));
+    const GP = [], GU = []; for (const zz of [-w / 2, w / 2]) { const t = [[-d / 2, h, zz], [d / 2, h, zz], [0, h + rh - .05, zz]]; if (zz > 0) t.reverse(); for (const [x, y, z] of t) { GP.push(x, y, z); GU.push(x / 3.2, y / 3); } } const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(GP, 3)); gg.setAttribute('uv', new THREE.Float32BufferAttribute(GU, 2)); gg.computeVertexNormals(); gg.userData.c = c; walls.push(place3(gg, cx, cy, cz, a)); };
+  for (const e of [-1, 1]) for (const row of [0, 1]) { let s = L - TOWN[0] + (row ? 6 : 0); const end = L + TOWN[1] - (row ? 20 : 0); while (s < end) { const w = 6 + R() * 6, d = 9 + R() * 5, fl = 2 + (R() * (row ? 3.4 : 2.6) | 0), h = fl * 3 + 1.4, sm = md(s + w / 2); if ((sm > 16 && sm < L - 16) && !(row && R() < .25)) { const b = at(e < 0 ? BL : BR, sm) + 1.6 + (row ? 16 + R() * 4 : 0); pos(sm, e * (b + d / 2), q); const gy = row ? Math.min(terrain(q.x, q.z), ty(sm) + 3) : ty(sm); house(q.x, gy - 1.4, q.z, hd(sm), w, d, h, TINT[R() * TINT.length | 0]); } s += w + (R() < .14 ? 4 + R() * 6 : .15); } }
+  // 성탑 둘: 마을 뒤 언덕에 하나, 마을 끝에 종탑 하나
+  const tower = (x, z, wd, ht, c) => { const y = terrain(x, z) - 2; const t = boxG(wd, ht, wd, 4); t.translate(x, y + ht / 2, z); t.userData.c = c; stones.push(t); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) { const k = (j + .5) / 3 * wd - wd / 2, [dx, dz] = [[k, -wd / 2], [k, wd / 2], [-wd / 2, k], [wd / 2, k]][i], m = boxG(1.1, 1.4, 1.1, 4); m.translate(x + dx, y + ht + .7, z + dz); m.userData.c = c; stones.push(m); } const cap = boxG(wd + .8, .6, wd + .8, 4); cap.translate(x, y + ht - .2, z); cap.userData.c = c; stones.push(cap); };
+  pos(md(L - 90), -46, q); tower(q.x, q.z, 9, 30, [1, .95, .85]); pos(150, 40, q); tower(q.x, q.z, 6, 24, [1, .88, .74]);
+  // 돌다리: 가운데 큰 아치 밑으로 길이 지나고, 양옆에 작은 아치
+  for (const s of BRIDGES) { const sh = new THREE.Shape(), arch = (x0, x1, sy) => { sh.lineTo(x0, -16); sh.lineTo(x0, sy); sh.absarc((x0 + x1) / 2, sy, (x1 - x0) / 2, Math.PI, 0, true); sh.lineTo(x1, -16); }; sh.moveTo(-46, -16); arch(-40, -33, 3); arch(-28, -21, 3); arch(-12, 12, 7); arch(21, 28, 3); arch(33, 40, 3); sh.lineTo(46, -16); sh.lineTo(46, 22); sh.lineTo(-46, 22); sh.lineTo(-46, -16);
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 6, bevelEnabled: false, curveSegments: 18 }), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 4, uv.getY(i) / 4); g.translate(0, 0, -3); g.userData.c = [1, .92, .8]; const p = pos(s, 0); stones.push(place3(g, p.x, p.y, p.z, hd(s)));
+    for (const e of [-1, 1]) { const pr = boxG(92, 1.1, .6, 4); pr.translate(0, 22.5, e * 2.7); pr.userData.c = [.95, .88, .76]; stones.push(place3(pr, p.x, p.y, p.z, hd(s))); } }
+  const wallM = new THREE.MeshStandardMaterial({ map: facT, normalMap: stuN, normalScale: new THREE.Vector2(.5, .5), vertexColors: true, roughness: .95 }), roofM = new THREE.MeshStandardMaterial({ map: roofC, normalMap: roofN, roughness: .8, color: C(1, .9, .82), side: THREE.DoubleSide }), stoneM = new THREE.MeshStandardMaterial({ map: stoneC, normalMap: stoneN, roughness: 1, vertexColors: true, side: THREE.DoubleSide });
+  for (const [L0, m] of [[walls, wallM], [roofs, roofM], [stones, stoneM]]) { const o = new THREE.Mesh(geoJoin(L0), m); o.castShadow = o.receiveShadow = true; world.add(o); } tk_();
+  // 기둥 말뚝: 마을 보도 끝
+  { const o = new THREE.Object3D(), l = []; for (let s = L - TOWN[0]; s < L + TOWN[1]; s += 7) { const sm = md(s); if (sm < 14 || sm > L - 14) continue; for (const e of [-1, 1]) { pos(sm, e * (at(e < 0 ? BL : BR, sm) - .7), o.position); o.position.y += .45; o.updateMatrix(); l.push(o.matrix.clone()); } } const m = new THREE.InstancedMesh(new THREE.CylinderGeometry(.13, .16, .9, 10), new THREE.MeshStandardMaterial({ color: C(.2, .21, .2), metalness: .3, roughness: .6 }), l.length); l.forEach((x, i) => m.setMatrixAt(i, x)); m.castShadow = true; world.add(m); }
+  // 깃발 줄: 마을 길 위를 가로지른다
+  { const P = [], Cc = [], I = [], cols = [[.85, .12, .1], [.95, .95, .92], [.1, .55, .25], [.98, .75, .1]], a0 = v(), a1 = v(); for (let s = L - TOWN[0] + 20; s < L + TOWN[1] - 20; s += 24) { const sm = md(s); if (sm < 20 || sm > L - 20) continue; const bl = at(BL, sm) + 1, br = at(BR, sm) + 1, n = 22, y0 = ty(sm) + 8; for (let i = 0; i < n; i++) { const t0 = i / n, t1 = (i + .8) / n, tm = (i + .4) / n, sag = t => 1.6 * 4 * t * (1 - t); pos(sm, mix(-bl, br, t0), a0); pos(sm, mix(-bl, br, t1), a1); const k = P.length / 3, c = cols[i % 4]; P.push(a0.x, y0 - sag(t0), a0.z, a1.x, y0 - sag(t1), a1.z); pos(sm, mix(-bl, br, tm), a0); P.push(a0.x, y0 - sag(tm) - .75, a0.z); I.push(k, k + 1, k + 2); for (let j = 0; j < 3; j++) Cc.push(...c); } } const m = meshOf(P, I, Cc, null, lam({ vertexColors: true, side: THREE.DoubleSide })); m.receiveShadow = false; }
+  // 점프대: 분홍 화살표가 빛나는 비탈
+  { const rampT = cvT(128, 256, (g, w, h) => { g.fillStyle = '#26081f'; g.fillRect(0, 0, w, h); g.strokeStyle = '#ff3fb4'; g.lineWidth = 15; g.lineJoin = 'miter'; for (let y = -30; y < h; y += 64) { g.beginPath(); g.moveTo(16, y + 54); g.lineTo(w / 2, y + 14); g.lineTo(w - 16, y + 54); g.stroke(); } g.fillStyle = '#ffd1ef'; g.fillRect(0, 0, 9, h); g.fillRect(w - 9, 0, 9, h); });
+    const tm = new THREE.MeshBasicMaterial({ map: rampT, color: C(2.2, 2.2, 2.2), side: THREE.DoubleSide }), sm = lam({ color: C(.14, .12, .14), side: THREE.DoubleSide });
+    for (const Rm of RAMPS) { const P = [], U = [], I = [], N = 8; for (let i = 0; i <= N; i++) { const t = i / N, s = Rm.s0 + t * Rm.len; for (const k of [0, 1]) { pos(s, Rm.c + (k ? 1 : -1) * Rm.hw, q); P.push(q.x, q.y + t * Rm.h + .03, q.z); U.push(k, t * 2); } } for (let i = 0; i < N; i++) { const a = i * 2; I.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); } meshOf(P, I, null, U, tm);
+      const S = [], SI = [], e1 = Rm.s0 + Rm.len; for (const k of [-1, 1]) { const b0 = S.length / 3; pos(Rm.s0, Rm.c + k * Rm.hw, q); S.push(q.x, q.y, q.z); pos(e1, Rm.c + k * Rm.hw, q); S.push(q.x, q.y, q.z, q.x, q.y + Rm.h + .03, q.z); SI.push(b0, b0 + 1, b0 + 2); } { const b0 = S.length / 3; for (const [u, hh] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) { pos(e1, Rm.c + u * Rm.hw, q); S.push(q.x, q.y + hh * (Rm.h + .03), q.z); } SI.push(b0, b0 + 1, b0 + 2, b0, b0 + 2, b0 + 3); } meshOf(S, SI, null, null, sm); } }
+  // 굽이 화살표: 굽이 바깥 담 위에 초록 화살표 판
+  { const chT = cvT(256, 128, (g, w, h) => { g.fillStyle = '#0a3319'; g.fillRect(0, 0, w, h); g.fillStyle = '#5bff86'; for (let i = 0; i < 3; i++) { const x = 30 + i * 72; g.beginPath(); g.moveTo(x, 16); g.lineTo(x + 28, 16); g.lineTo(x + 64, 64); g.lineTo(x + 28, 112); g.lineTo(x, 112); g.lineTo(x + 36, 64); g.closePath(); g.fill(); } g.strokeStyle = '#e8ffe8'; g.lineWidth = 6; g.strokeRect(3, 3, w - 6, h - 6); });
+    const P = [], U = [], I = []; let inC = 0; for (let s = 0; s < L; s += 2) { const k = KV[s], c = Math.abs(k) > .0065; if (c && !inC && !town(s)) { const e = k > 0 ? -1 : 1; for (let j = 0; j < 4; j++) { const ss = md(s - 12 + j * 15); if (town(ss)) continue; const b = (e < 0 ? at(BL, ss) : at(BR, ss)) + .25, a = hd(ss), cx = at(X, ss) + Math.cos(a) * e * (b + 1.4), cz = at(Z, ss) + Math.sin(a) * e * (b + 1.4), y = ty(ss), rx = Math.cos(a) * 1.4, rz = Math.sin(a) * 1.4, o = P.length / 3; P.push(cx - rx, y + 1, cz - rz, cx + rx, y + 1, cz + rz, cx + rx, y + 2.4, cz + rz, cx - rx, y + 2.4, cz - rz); const f = k < 0; U.push(f ? 1 : 0, 0, f ? 0 : 1, 0, f ? 0 : 1, 1, f ? 1 : 0, 1); I.push(o, o + 1, o + 2, o, o + 2, o + 3); } } inC = c; }
+    if (P.length) meshOf(P, I, null, U, new THREE.MeshBasicMaterial({ map: chT, color: C(1.7, 1.7, 1.7), side: THREE.DoubleSide })); }
+  tk_(); await wait();
+  // 사이프러스: 좁고 높은 바늘잎 나무. 길가 가로수 줄, 언덕 위 무리, 밭 사이 줄
+  { const pts = [new THREE.Vector2(.012, 0), new THREE.Vector2(.012, .05)]; for (let i = 1; i <= 12; i++) { const t = .05 + i / 12 * .95; pts.push(new THREE.Vector2(i === 12 ? 0 : .088 * Math.pow(Math.sin(Math.PI * Math.pow((t - .05) / .95 * .92 + .04, .78)), .5), t)); }
+    const g = new THREE.LatheGeometry(pts, 9), p = g.attributes.position, cc = []; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), an = Math.atan2(z, x), k = y > .06 ? 1 + .2 * Math.sin(an * 3 + y * 31) * Math.sin(y * 47 + an) : 1; p.setXYZ(i, x * k, y, z * k); const l = y < .05 ? .5 : .55 + y * .45; cc.push(l * .7, l, l * .75); } g.setAttribute('color', new THREE.Float32BufferAttribute(cc, 3)); g.computeVertexNormals();
+    const cyT = cvT(64, 64, (q2, w, h) => { const im = q2.createImageData(w, h); for (let i = 0; i < w * h; i++) { const n = Math.random(); im.data[i * 4] = 40 + n * 50; im.data[i * 4 + 1] = 70 + n * 70; im.data[i * 4 + 2] = 35 + n * 35; im.data[i * 4 + 3] = 255; } q2.putImageData(im, 0, 0); }); cyT.repeat.set(3, 9);
+    const L2 = [], add2 = (x, z, hh) => { const n = near(x, z); if (n[0] < 20 || (town(n[2] ?? 0) && n[0] < 45)) return; L2.push([x, terrain(x, z, n) - .3, z, hh * (.85 + R() * .4), .9 + R() * .25]); };
+    for (let k = 0; k < 4; k++) { const s0 = (TOWN ? TOWN[1] : 0) + 60 + R() * (L - 600); for (let s = s0; s < s0 + 160; s += 8) for (const e of [-1, 1]) { pos(md(s), e * (at(e < 0 ? BL : BR, md(s)) + 6), q); add2(q.x, q.z, 13); } }
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < L; i += 5) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); }
+    for (let k = 0; k < 60; k++) { const cx = mix(x0 - 350, x1 + 350, R()), cz = mix(z0 - 350, z1 + 350, R()), a = R() * TAU, n = 5 + R() * 12 | 0; for (let i = 0; i < n; i++) add2(cx + Math.cos(a) * i * 9, cz + Math.sin(a) * i * 9, 12); }
+    for (let k = 0; k < 140; k++) { const cx = mix(x0 - 400, x1 + 400, R()), cz = mix(z0 - 400, z1 + 400, R()), n = 2 + R() * 6 | 0; for (let i = 0; i < n; i++) add2(cx + (R() - .5) * 18, cz + (R() - .5) * 18, 10 + R() * 5); }
+    const m = new THREE.InstancedMesh(g, lam({ map: cyT, vertexColors: true }), L2.length), o = new THREE.Object3D(), col = new THREE.Color(); L2.forEach(([x, y, z, hh, wk], i) => { o.position.set(x, y, z); o.rotation.set(0, R() * TAU, 0); o.scale.set(hh * wk, hh, hh * wk); o.updateMatrix(); m.setMatrixAt(i, o.matrix); m.setColorAt(i, col.setRGB(.8 + R() * .3, .85 + R() * .3, .8 + R() * .25)); }); m.computeBoundingSphere(); world.add(m); }
+  // 열기구
+  { const PAL = ['#e63b2e', '#f2c43c', '#2a6fdb', '#f4f4f0', '#21a366', '#ff7a1a', '#7a3fd0']; for (let i = 0; i < 7; i++) { const c1 = PAL[i % PAL.length], c2 = PAL[(i * 3 + 2) % PAL.length], t = cvT(256, 32, (g, w, h) => { for (let k = 0; k < 12; k++) { g.fillStyle = k % 2 ? c1 : c2; g.fillRect(k * w / 12, 0, w / 12 + 1, h); } }, false);
+    const bg = new THREE.Group(), env = new THREE.Mesh(new THREE.SphereGeometry(9, 24, 16), lam({ map: t })); env.scale.y = 1.2; const bs = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 2.2), lam({ color: C(.35, .24, .14) })); bs.position.y = -14; bg.add(env, bs); const a = R() * TAU, r = 380 + R() * 520; bg.position.set(Math.cos(a) * r + 200, 120 + R() * 110, Math.sin(a) * r + 280); BAL.push({ o: bg, y: bg.position.y, p: R() * TAU }); world.add(bg); } }
+}
+const tk_ = () => { };
+
 // ── 흩날림: 풀밭 흙, 타이어 연기 ──
 const PN = 300, dust = (() => { const g = new THREE.BufferGeometry(), A = { position: new Float32Array(PN * 3), col: new Float32Array(PN * 4), sz: new Float32Array(PN) }; for (const k in A) g.setAttribute(k, new THREE.BufferAttribute(A[k], k === 'position' ? 3 : k === 'col' ? 4 : 1)); const P = Array.from({ length: PN }, () => ({ l: 0, p: v(), v: v() })); let i = 0, m;
   return { init(map) { m = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { m: { value: map }, h: { value: 1 } }, vertexShader: 'attribute vec4 col;attribute float sz;uniform float h;varying vec4 c;void main(){c=col;vec4 p=modelViewMatrix*vec4(position,1.);gl_PointSize=min(sz*h/-p.z,h*.35);c.a*=smoothstep(.4,1.6,-p.z);gl_Position=projectionMatrix*p;}', fragmentShader: 'uniform sampler2D m;varying vec4 c;void main(){gl_FragColor=vec4(c.rgb,c.a*texture2D(m,gl_PointCoord).a);}' })); m.frustumCulled = false; m.renderOrder = 10; scene.add(m); },
@@ -292,11 +423,12 @@ function audioStart() {
   au.me = eng(.2); au.ai = eng(.12);
   const n = A.createBuffer(1, A.sampleRate * 2, A.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type, f, q) => { const s = A.createBufferSource(), bq = A.createBiquadFilter(), g = A.createGain(); s.buffer = n; s.loop = true; bq.type = type; bq.frequency.value = f; bq.Q.value = q; g.gain.value = 0; s.connect(bq).connect(g).connect(au.out); s.start(0, Math.random()); return { b: bq, g }; };
-  au.wind = loop('bandpass', 500, .5); au.grit = loop('bandpass', 700, .7); au.kerb = loop('lowpass', 140, 2);
+  au.wind = loop('bandpass', 500, .5); au.grit = loop('bandpass', 700, .7); au.kerb = loop('lowpass', 140, 2); if (ARC) au.nos = loop('bandpass', 1900, .5);
   for (const k of ['bump1.wav', 'bump2.wav', 'crash.wav', 'cheers.m4a']) fetch('a/' + k).then(r => r.arrayBuffer()).then(b => A.decodeAudioData(b, x => au.B[k.split('.')[0]] = x, () => { })).catch(() => { });
 }
 const aset = (p, x, t = .05) => p.setTargetAtTime(x, au.A.currentTime, t);
 function play(n, g = 1, rate = 1, off = 0, dur) { const A = au.A; if (!A || !au.B[n]) return; const s = A.createBufferSource(), q = A.createGain(); s.buffer = au.B[n]; s.playbackRate.value = rate * (.95 + Math.random() * .1); q.gain.setValueAtTime(0, A.currentTime); q.gain.linearRampToValueAtTime(g, A.currentTime + .03); s.connect(q).connect(au.out); s.start(A.currentTime, off, dur); if (dur) q.gain.setTargetAtTime(0, A.currentTime + dur - .6, .25); }
+function whoosh() { const A = au.A; if (!A) return; const t = A.currentTime, o = A.createOscillator(), q = A.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(90, t); o.frequency.exponentialRampToValueAtTime(420, t + .5); q.gain.setValueAtTime(.0001, t); q.gain.exponentialRampToValueAtTime(.3, t + .05); q.gain.exponentialRampToValueAtTime(.001, t + .7); o.connect(q).connect(au.out); o.start(t); o.stop(t + .75); }
 function beep(hi) { const A = au.A; if (!A) return; const t = A.currentTime, o = A.createOscillator(), q = A.createGain(), d = hi ? .7 : .25; o.type = 'triangle'; o.frequency.value = hi ? 1046 : 523; q.gain.setValueAtTime(.25, t); q.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(q).connect(au.out); o.start(t); o.stop(t + d); }
 const engSet = (e, rpm, thr, gain, pan = 0) => { const f = rpm / 60 * 1.5; aset(e.o1.frequency, f, .03); aset(e.o2.frequency, f * 1.007 * .5, .03); aset(e.o3.frequency, f * 2, .03); aset(e.lp.frequency, 500 + thr * 2600 + rpm * .12, .05); aset(e.g.gain, gain * e.g0 * (.45 + thr * .55), .04); if (e.pan.pan) aset(e.pan.pan, pan, .1); };
 
@@ -311,28 +443,38 @@ let cars = [], me, state = 'load', T = 0, count = 0, shake = 0, kick = 0, hit = 
 const inp = { l: 0, r: 0, brk: 0, x: 0 }; let auto = false;
 const ME = 5; // 내 출발 자리(6번째)
 function reset() {
-  cars.forEach((r, i) => { const slot = i === 0 ? ME : i <= ME ? i - 1 : i, d = -12 - slot * 7.5, u = slot % 2 ? 2.6 : -2.6; Object.assign(r, { slot, d, u, v: 0, vu: 0, st: 0, y: ty(d), brk: 0, ab: 0, surf: 0, gear: 1, rpm: 4000, lap: 0, lapT: 0, laps: [], done: 0, draft: 0, pw: 1, skill: i ? [1.0, .992, .985, .978, .97, .963, .955][i - 1] : 1, sd: i * 1.7, hitT: -9 }); });
+  cars.forEach((r, i) => { const slot = i === 0 ? ME : i <= ME ? i - 1 : i, d = -12 - slot * 7.5, u = slot % 2 ? 2.6 : -2.6; Object.assign(r, { slot, d, u, v: 0, vu: 0, st: 0, y: ty(d), brk: 0, ab: 0, surf: 0, gear: 1, rpm: 4000, lap: 0, lapT: 0, laps: [], done: 0, draft: 0, pw: 1, skill: i ? [1.0, .992, .985, .978, .97, .963, .955][i - 1] : 1, sd: i * 1.7, hitT: -9, n: ARC ? .35 : 0, on: 0, boost: 0, bf: 0, h: 0, vy: 0, air: 0, rp: null, dft: 0, dg: 0 }); });
   T = 0; shake = kick = hit = 0; lastRank = 0; camU = me.u; camA = hd(me.d); camY = 0; flash = 0;
 }
 const say = (t, small) => { const e = $('#say'); e.textContent = t; e.classList.toggle('s', !!small); e.classList.remove('p'); void e.offsetWidth; e.classList.add('p'); };
 const sdiff = (a, b) => { const d = a.d - b.d; return d - Math.round(d / L) * L; };
 function surface(r) { const s = md(r.d), au_ = Math.abs(r.u), left = r.u < 0; if (au_ <= HW) return 0; if (au_ < HW + KW && zoneAt(KERB, s)) return 1; if (au_ < RO && zoneAt(left ? RUNL : RUNR, s) && !pit(s)) return 2; return 3; }
 function step(r, x, brk, dt) {
-  const s = md(r.d), k = kap(s), sf = r.surf = surface(r);
-  const top = [TOP, TOP - 6, TOP - 20, 30][sf] * r.pw * (1 + r.draft * .06);
-  if (brk) r.v = Math.max(0, r.v - (sf === 3 ? 18 : 34) * dt); else if (r.v < top) r.v += 15.5 * (1 - (r.v / top) ** 2) * dt + (r.v < 8 ? 6 * dt : 0);
+  const s = md(r.d), k = kap(s), sf = r.surf = r.air ? 0 : surface(r), bo = r.boost, dr = r.dft;
+  const top = [TOP, TOP - 6, TOP - 20, ARC ? 45 : 30][sf] * r.pw * (1 + r.draft * .06) * (1 + bo * .26);
+  if (brk && !dr) r.v = Math.max(0, r.v - (sf === 3 ? 18 : 34) * dt); else if (r.v < top && !r.air) r.v += (ARC ? 19 : 15.5) * (1 - (r.v / top) ** 2) * dt + (r.v < 8 ? 6 * dt : 0) + bo * 16 * dt;
+  if (dr) r.v -= 4.5 * dt; // 드리프트: 조금만 느려지고 더 꺾인다
   if (r.v > top) r.v -= (sf === 3 ? 26 : 8) * dt; r.v = Math.max(0, r.v - grade(s) * 5 * dt);
-  const grip = sf === 3 ? .55 : sf === 2 ? .9 : 1, lv = Math.min(1, r.v / 8);
+  const grip = (sf === 3 ? .55 : sf === 2 ? .9 : 1) * (r.air ? .25 : 1) * (dr ? 1.55 : 1), lv = Math.min(1, r.v / 8);
   const vuT = (x * (SA + r.v * SB) * grip - k * r.v * r.v * CF) * lv; r.vu = clamp(ease(r.vu, vuT, sf === 3 ? 3 : 6.5, dt), -16, 16);
   r.u += r.vu * dt; r.d += r.v * dt;
-  const B = r.u < 0 ? at(BL, s) : at(BR, s); if (Math.abs(r.u) > B - 1) { const e = Math.sign(r.u), im = Math.abs(r.vu); r.u = e * (B - 1); r.vu = -e * Math.min(4, im * .35 + .5); r.v *= im > 4 ? .8 : .97; if (r === me && T - r.hitT > .25) { r.hitT = T; shake = Math.max(shake, .6 + im * .1); hit = .25; play(im > 6 ? 'crash' : 'bump1', Math.min(1.2, .3 + im * .1), .9); navigator.vibrate?.(Math.min(90, 20 + im * 8)); } }
+  const B = r.u < 0 ? at(BL, s) : at(BR, s); if (Math.abs(r.u) > B - 1) { const e = Math.sign(r.u), im = Math.abs(r.vu); r.u = e * (B - 1); r.vu = -e * Math.min(4, im * .35 + .5); r.v *= im > 4 ? (ARC ? .9 : .8) : .97; if (r === me && T - r.hitT > .25) { r.hitT = T; shake = Math.max(shake, .6 + im * .1); hit = .25; play(im > 6 ? 'crash' : 'bump1', Math.min(1.2, .3 + im * .1), .9); navigator.vibrate?.(Math.min(90, 20 + im * 8)); } }
   r.st = ease(r.st, x, 10, dt);
   // 기어와 회전수
-  let g = 1; while (g < 8 && r.v > GEAR[g]) g++; if (g !== r.gear) { if (r === me && g > r.gear && !brk) flash = .07; r.gear = g; } const lo = GEAR[g - 1] * .82, hi = GEAR[g]; r.rpm = clamp(5200 + (r.v - lo) / Math.max(1, Math.min(hi, 95) - lo) * 6800, 4200, 12400);
+  let g = 1; while (g < 8 && r.v > GEAR[g]) g++; if (g !== r.gear) { if (g > r.gear && !brk) { if (r === me) flash = .07; if (ARC && !r.on) r.bf = .09; } r.gear = g; } const lo = GEAR[g - 1] * .82, hi = GEAR[g]; r.rpm = clamp(5200 + (r.v - lo) / Math.max(1, Math.min(hi, 95) - lo) * 6800, 4200, 12400);
   // 랩
   const lp = Math.floor(r.d / L); if (r.d > 0 && lp > r.lap) { r.lap = lp; const t = T - r.lapT; r.laps.push(t); r.lapT = T; if (r === me) lapDone(lp, t); } if (!r.done && r.d >= LAPS * L) { r.done = T; if (r === me) finish(); }
-  if (sf === 3 && r.v > 8 && Math.random() < dt * 40) puff(r, DIRT, .55, 1.1); if (brk && r.v > 30 && r === me && Math.random() < dt * 6) puff(r, SMOKE, .18, .8);
+  if (sf === 3 && r.v > 8 && Math.random() < dt * 40) puff(r, DIRT, .55, 1.1); if (brk && r.v > 30 && r === me && Math.random() < dt * (dr ? 40 : 6)) puff(r, SMOKE, dr ? .3 : .18, dr ? 1.3 : .8);
+  if (ARC) jump(r, dt);
 }
+// 점프대: 비탈을 타고 오르다 끝에서 뜬다. 떠 있는 동안 부스터가 찬다
+function jump(r, dt) {
+  if (r.air) { r.vy -= 15 * dt; r.h += r.vy * dt; if (r.h <= 0) { r.h = 0; r.air = 0; if (r === me) { shake = Math.max(shake, .5); play('bump2', .7, .8); navigator.vibrate?.(30); r.n = Math.min(1, r.n + .1); } } return; }
+  const s = md(r.d); for (const R of RAMPS) { const t = (s - R.s0) / R.len; if (t >= 0 && t <= 1 && Math.abs(r.u - R.c) < R.hw + .5) { r.rp = R; r.h = t * R.h; return; } }
+  if (r.rp) { const R = r.rp; r.rp = null; if (md(r.d) - R.s0 >= R.len - .6 && r.v > 5) { r.air = 1; r.vy = r.v * R.h / R.len * 1.1; r.h = R.h; if (r === me) say('점프!', true); } else r.h = 0; }
+}
+// 부스터: 통이 차면 누를 수 있고, 누르면 통이 빌 때까지 빨라진다
+function nitro(r, dt) { if (r.on) { r.n -= dt * .36; if (r.n <= 0) { r.n = 0; r.on = 0; } } else r.n = Math.min(1, r.n + dt * (.045 + (r.dft ? .32 : 0) + (r.air ? .35 : 0))); r.boost = ease(r.boost, r.on ? 1 : 0, r.on ? 7 : 3, dt); }
 // 다른 차: 굽이 안쪽을 타고, 앞차가 느리면 옆으로 비켜 추월한다
 function brain(r) {
   const s = md(r.d), la = r.v * .55 + 10, s1 = md(r.d + la);
@@ -341,12 +483,13 @@ function brain(r) {
   w = clamp(w, -HW + 1.1, HW - 1.1); const need = kap(s) * r.v * r.v * CF;
   return clamp(((w - r.u) * 1.5 + need - r.vu * .3) / (SA + r.v * SB), -1, 1);
 }
-function aiSpeed(r) { const s = md(r.d); let vt = Math.min(at(VAI, s + 3), TOP) * r.skill * D.ai; if (!me.done) vt *= 1 + clamp(sdiff(me, r) / 350, D.lo, D.hi); r.pw = vt / TOP * 1.08; return r.v > vt + .8; }
+function aiSpeed(r) { const s = md(r.d); if (ARC && !r.on && r.n > .55 && at(VAI, s + 25) >= TOP && at(VAI, s + 90) >= TOP && Math.random() < .006) r.on = 1; let vt = Math.min(at(VAI, s + 3), TOP) * r.skill * D.ai * (1 + r.boost * .2); if (!me.done) vt *= 1 + clamp(sdiff(me, r) / 350, D.lo, D.hi); r.pw = vt / TOP * 1.08; return r.v > vt + .8; }
 function race(dt) {
   T += dt;
   const xm = auto ? brain(me) : inp.l || inp.r ? clamp(inp.r - inp.l, -1, 1) : tiltX(); inp.x = ease(inp.x, xm, xm ? 8 : 12, dt);
+  if (ARC) { if (inp.nos) { inp.nos = 0; if (!me.on && me.n >= .2 && state === 'go') { me.on = 1; kick = .7; whoosh(); } } me.dft = !auto && inp.brk && me.v > 20 && !me.air ? 1 : 0; for (const r of cars) nitro(r, dt); }
   for (const r of cars) {
-    if (r === me && !me.done && !auto) { const vp = at(VME, md(r.d) + 4); me.ab = me.v > vp + D.assist ? 1 : 0; me.brk = inp.brk || me.ab; me.pw = 1; step(me, inp.x, me.brk, dt); }
+    if (r === me && !me.done && !auto) { const vp = at(VME, md(r.d) + 4); me.ab = me.v > vp + D.assist * (ARC ? 1.5 : 1) + me.boost * 12 && !me.dft ? 1 : 0; me.brk = inp.brk || me.ab; me.pw = 1; step(me, inp.x, me.brk, dt); }
     else { const b = aiSpeed(r); r.brk = b; step(r, brain(r), b, dt); }
   }
   // 차끼리: 옆으로 밀고, 뒤차는 앞차에 막힌다
@@ -363,39 +506,40 @@ function finish() { const n = rank(); state = 'end'; play('cheers', n <= 3 ? 1 :
 // ── 그리기 ──
 const f = v(), rr = v(), up = v(), t1 = v(), t2 = v(), m4 = new THREE.Matrix4(), UP = v(0, 1, 0);
 function place(r, dt) {
-  const s = md(r.d), a = hd(s), yaw = Math.atan2(r.vu, Math.max(8, r.v)) * .85 + r.st * .04; pos(s, r.u, r.g.position); r.y = r.g.position.y; const gr = grade(s);
+  r.dg = ease(r.dg, r.dft ? clamp(r.st * 1.5, -1, 1) * .45 : 0, r.dft ? 4 : 6, dt); const s = md(r.d), a = hd(s), yaw = Math.atan2(r.vu, Math.max(8, r.v)) * .85 + r.st * .04 + r.dg; pos(s, r.u, r.g.position); r.y = r.g.position.y; const gr = grade(s);
   f.set(Math.sin(a + yaw), gr, -Math.cos(a + yaw)).normalize(); rr.crossVectors(f, UP).normalize(); up.crossVectors(rr, f); m4.makeBasis(rr, up, t1.copy(f).negate()); r.g.quaternion.setFromRotationMatrix(m4);
-  const sf = r.surf, rough = sf === 3 ? .05 : sf === 1 ? .018 : 0; r.b.position.y = rough ? (Math.random() - .5) * rough * Math.min(1, r.v / 20) : 0; r.b.rotation.z = clamp(-kap(s) * r.v * r.v * .0009, -.03, .03); r.b.rotation.x = r.brk ? .012 : -.006 * (r.v > 10 ? 1 : 0);
+  const sf = r.surf, rough = sf === 3 ? .05 : sf === 1 ? .018 : 0; r.b.position.y = rough ? (Math.random() - .5) * rough * Math.min(1, r.v / 20) : 0; r.b.rotation.z = clamp(-kap(s) * r.v * r.v * .0009, -.03, .03); r.b.rotation.x = r.brk ? .012 : -.006 * (r.v > 10 ? 1 : 0); if (r.rp) r.b.rotation.x = Math.atan(r.rp.h / r.rp.len); else if (r.air) r.b.rotation.x = clamp(Math.atan2(r.vy, Math.max(10, r.v)) * 1.2, -.25, .3);
   for (let i = 0; i < 4; i++) { r.W[i].wh.rotation.x -= r.v * dt / .36; if (i < 2) r.W[i].pv.rotation.y = -r.st * .32; }
-  r.sh.position.copy(r.g.position); r.sh.position.y += .03; r.sh.rotation.set(0, -a - yaw, 0);
+  r.sh.position.copy(r.g.position); r.sh.position.y += .03; r.sh.rotation.set(0, -a - yaw, 0); r.g.position.y += r.h;
+  if (r.fl) { r.bf = Math.max(0, r.bf - dt); const k = Math.max(r.boost, r.bf > 0 ? .4 : 0), on = k > .04; r.fl.visible = on; if (on) { const f2 = .85 + Math.random() * .3; r.fl.scale.set(f2 * (.9 + k * .7), f2 * (.9 + k * .7), k * (1.5 + Math.random() * .9)); } }
   const lit = r.brk ? 1 : .55 + .45 * (Math.sin(T * 18 + r.sd) > 0 ? 1 : 0); r.lm.color.setRGB(1.6 * lit + .2, .12 * lit, .08 * lit); if (r.glow) r.glow.material.opacity = .08 + lit * .16;
 }
 let tt = 0; const n3 = () => Math.sin(tt * 71.3) * .6 + Math.sin(tt * 113.7 + 1.3) * .4;
 function view(dt) {
   const r = me, s = md(r.d), sp = clamp(r.v / TOP, 0, 1.1); tt += dt;
   const a = hd(s) + Math.atan2(r.vu, Math.max(10, r.v)) * .5; camA += adiff(a - camA) * (1 - Math.exp(-6 * dt)); camU = ease(camU, r.u, 5.5, dt);
-  const asp = W / H, portrait = asp < 1, back = 5.5 + sp * .4, hgt = 1.12 - sp * .06, F = t1.set(Math.sin(camA), 0, -Math.cos(camA)), R = t2.set(Math.cos(camA), 0, Math.sin(camA));
+  const asp = W / H, portrait = asp < 1, bo = r.boost, back = ARC ? 5.7 + sp * .6 + bo * 1 : 5.5 + sp * .4, hgt = ARC ? 1.85 - sp * .12 : 1.12 - sp * .06, F = t1.set(Math.sin(camA), 0, -Math.cos(camA)), R = t2.set(Math.cos(camA), 0, Math.sin(camA));
   const p = r.g.position, cx = p.x - F.x * back + R.x * (camU - r.u) * .5, cz = p.z - F.z * back + R.z * (camU - r.u) * .5, gy = ty(s - back) + hgt; camY = ease(camY || gy, Math.max(gy, p.y + hgt * .8), 8, dt);
   const sh = shake * .06 + (r.surf === 3 ? .04 : r.surf === 1 ? .015 : 0) * Math.min(1, r.v / 25);
   cam.position.set(cx + n3() * sh, camY + Math.sin(tt * 53) * sh, cz + Math.sin(tt * 61) * sh);
-  const la = 14, lk = v(p.x + F.x * la, p.y + .62 - kick * .2 + (grade(s + 8) - grade(s)) * 6, p.z + F.z * la);
-  let fw = (portrait ? mix(80, 98, sp) : mix(56, 70, sp)) + r.draft * 3 + kick * 3;
+  const la = 14, lk = v(p.x + F.x * la, p.y + (ARC ? 1.1 : .62) - kick * .2 + (grade(s + 8) - grade(s)) * 6, p.z + F.z * la);
+  let fw = (portrait ? mix(80, 98, sp) : mix(56, 70, sp)) + r.draft * 3 + kick * 3 + bo * (portrait ? 8 : 10);
   if (state === 'menu' || state === 'end') { orbit += dt * (state === 'menu' ? .18 : .25); const o = state === 'menu' ? 2.6 + Math.sin(orbit) * .5 : Math.PI + orbit, rd = state === 'menu' ? 7.5 : 8.5; cam.position.set(p.x + Math.sin(a + o) * rd, p.y + (state === 'menu' ? 1.6 : 2.4), p.z - Math.cos(a + o) * rd); lk.set(p.x, p.y + .6, p.z); fw = portrait ? 66 : 46; }
   cam.lookAt(lk); if (state !== 'menu' && state !== 'end') cam.rotateZ(clamp(kap(s) * r.v * r.v * .0011, -.07, .07) + n3() * sh * .15);
   fov = ease(fov, fw, 4, dt); cam.fov = fov; cam.aspect = asp; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); dome.position.copy(cam.position);
   shake = ease(shake, 0, 4, dt); kick = ease(kick, 0, 4, dt); hit = Math.max(0, hit - dt); flash = Math.max(0, flash - dt);
-  const kb = state === 'go' || state === 'end' ? clamp((r.v - 22) / 55, 0, 1) : 0; post.uniforms.b.value = ease(post.uniforms.b.value, kb * (portrait ? .13 : .095) * (1 + r.draft * .25) + kick * .04, 6, dt); post.uniforms.vg.value = .22 + kb * .18; post.uniforms.c.value.set(.5 + clamp(adiff(hd(s + 30) - hd(s)) * .35, -.12, .12), portrait ? .58 : .55); post.uniforms.ex.value = .97;
+  const kb = state === 'go' || state === 'end' ? clamp((r.v - 22) / 55, 0, 1) : 0; post.uniforms.b.value = ease(post.uniforms.b.value, kb * (portrait ? .13 : .095) * (1 + r.draft * .25 + bo * .7) + kick * .04, 6, dt); for (const b of BAL) b.o.position.y = b.y + Math.sin(tt * .25 + b.p) * 4; post.uniforms.vg.value = .22 + kb * .18; post.uniforms.c.value.set(.5 + clamp(adiff(hd(s + 30) - hd(s)) * .35, -.12, .12), portrait ? .58 : .55); post.uniforms.ex.value = .97;
   $('#hit').style.opacity = Math.min(.8, hit * 3);
   dust.step(dt);
-  if (au.A) { const thr = state === 'go' && T > 0 && !r.brk ? 1 : state === 'go' && count > 0 && inp.rev ? .8 : 0, rpm = state === 'go' && T <= 0 ? 4200 + (inp.rev ? 6500 : 0) : r.rpm; engSet(au.me, rpm * (flash > 0 ? .9 : 1), thr, state === 'menu' ? .5 : 1); let nb = null, nd = 1e9; for (const o of cars) { if (o === me) continue; const d = Math.abs(sdiff(o, me)) + Math.abs(o.u - me.u); if (d < nd) { nd = d; nb = o; } } if (nb) engSet(au.ai, nb.rpm, nb.brk ? 0 : 1, state === 'menu' ? .25 : clamp(1.4 / (1 + nd / 9), 0, 1), clamp((nb.u - me.u) / 6, -.8, .8)); const k = r.v / TOP; aset(au.wind.b.frequency, 300 + k * 1500); aset(au.wind.g.gain, k * k * .35); aset(au.grit.g.gain, r.surf === 3 ? Math.min(1, r.v / 20) * .5 : r.surf === 2 ? k * .12 : 0); aset(au.kerb.g.gain, r.surf === 1 ? Math.min(1, r.v / 20) * 1.2 : 0, .02); }
+  if (au.A) { const thr = state === 'go' && T > 0 && !r.brk ? 1 : state === 'go' && count > 0 && inp.rev ? .8 : 0, rpm = state === 'go' && T <= 0 ? 4200 + (inp.rev ? 6500 : 0) : r.rpm; engSet(au.me, rpm * (flash > 0 ? .9 : 1) * (1 + r.boost * .06), thr, state === 'menu' ? .5 : 1); if (au.nos) aset(au.nos.g.gain, r.boost * .32 + (r.dft ? .12 : 0)); let nb = null, nd = 1e9; for (const o of cars) { if (o === me) continue; const d = Math.abs(sdiff(o, me)) + Math.abs(o.u - me.u); if (d < nd) { nd = d; nb = o; } } if (nb) engSet(au.ai, nb.rpm, nb.brk ? 0 : 1, state === 'menu' ? .25 : clamp(1.4 / (1 + nd / 9), 0, 1), clamp((nb.u - me.u) / 6, -.8, .8)); const k = r.v / TOP; aset(au.wind.b.frequency, 300 + k * 1500); aset(au.wind.g.gain, k * k * .35); aset(au.grit.g.gain, r.surf === 3 ? Math.min(1, r.v / 20) * .5 : r.surf === 2 ? k * .12 : 0); aset(au.kerb.g.gain, r.surf === 1 ? Math.min(1, r.v / 20) * 1.2 : 0, .02); }
 }
 // ── 미니맵 ──
 const mini = { c: $('#mini'), n: 0 };
 function miniBuild() { const cv = mini.c, d = Math.min(devicePixelRatio || 1, 2), w = cv.clientWidth || 118, h = cv.clientHeight || 96; cv.width = w * d; cv.height = h * d; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = 0; i < L; i += 5) { x0 = Math.min(x0, X[i]); x1 = Math.max(x1, X[i]); z0 = Math.min(z0, Z[i]); z1 = Math.max(z1, Z[i]); } const pad = 9 * d, k = Math.min((cv.width - pad * 2) / (x1 - x0), (cv.height - pad * 2) / (z1 - z0)), ox = (cv.width - (x1 - x0) * k) / 2 - x0 * k, oy = (cv.height - (z1 - z0) * k) / 2 - z0 * k; mini.tf = (x, z) => [x * k + ox, z * k + oy]; mini.d = d;
   const o = document.createElement('canvas'); o.width = cv.width; o.height = cv.height; const g = o.getContext('2d'); g.fillStyle = 'rgba(8,10,16,.45)'; g.beginPath(); g.roundRect(0, 0, o.width, o.height, 12 * d); g.fill(); g.lineJoin = 'round'; for (const [lw, c] of [[5, 'rgba(0,0,0,.45)'], [2.4, 'rgba(255,255,255,.92)']]) { g.strokeStyle = c; g.lineWidth = lw * d; g.beginPath(); for (let i = 0; i <= L; i += 5) { const [px, py] = mini.tf(X[Math.min(i, L)], Z[Math.min(i, L)]); i ? g.lineTo(px, py) : g.moveTo(px, py); } g.closePath(); g.stroke(); } const [sx, sy] = mini.tf(X[0], Z[0]); g.fillStyle = '#fff'; g.fillRect(sx - 1.5 * d, sy - 5 * d, 3 * d, 10 * d); mini.bg = o; }
 function miniDraw() { if (!mini.bg) return; const cv = mini.c, g = cv.getContext('2d'), d = mini.d; g.clearRect(0, 0, cv.width, cv.height); g.drawImage(mini.bg, 0, 0); for (const r of [...cars.filter(o => o !== me), me]) { const s = md(r.d), [x, y] = mini.tf(at(X, s), at(Z, s)); g.fillStyle = r === me ? '#ff3b30' : LIVERY[cars.indexOf(r)].main; g.strokeStyle = r === me ? '#fff' : 'rgba(0,0,0,.6)'; g.lineWidth = (r === me ? 1.8 : 1.1) * d; g.beginPath(); g.arc(x, y, (r === me ? 4.4 : 2.9) * d, 0, TAU); g.fill(); g.stroke(); } }
-const el = { r: $('#rank'), l: $('#lap'), s: $('#spd span'), g: $('#spd i'), b: $('#brk'), dr: $('#draft') }; let hr = 0, hs = -1;
-function hud() { if (++mini.n % 2 === 0) miniDraw(); const n = rank(); if (n !== hr) { hr = n; el.r.innerHTML = `${n}<small>/ ${cars.length}</small>`; } const k = Math.round(me.v * 3.6); if (k !== hs) { hs = k; el.s.textContent = k; el.g.textContent = me.v < .5 ? 'N' : me.gear; } const lp = clamp(me.lap + 1, 1, LAPS), lt = T > 0 ? T - me.lapT : 0, bl = me.laps.length ? Math.min(...me.laps) : 0; el.l.innerHTML = `<b>${lp}</b> / ${LAPS} 바퀴<span>${fmt(Math.max(0, lt))}${bl ? ' · 최고 ' + fmt(bl) : ''}</span>`; el.b.classList.toggle('auto', !!me.ab && !inp.brk); el.dr.classList.toggle('on', me.draft > .5); }
+const el = { r: $('#rank'), l: $('#lap'), s: $('#spd span'), g: $('#spd i'), b: $('#brk'), dr: $('#draft'), n: $('#nbar'), ni: $('#nbar i'), nb: $('#nos') }; let hr = 0, hs = -1;
+function hud() { if (++mini.n % 2 === 0) miniDraw(); const n = rank(); if (n !== hr) { hr = n; el.r.innerHTML = `${n}<small>/ ${cars.length}</small>`; } const k = Math.round(me.v * 3.6); if (k !== hs) { hs = k; el.s.textContent = k; el.g.textContent = me.v < .5 ? 'N' : me.gear; } const lp = clamp(me.lap + 1, 1, LAPS), lt = T > 0 ? T - me.lapT : 0, bl = me.laps.length ? Math.min(...me.laps) : 0; el.l.innerHTML = `<b>${lp}</b> / ${LAPS} 바퀴<span>${fmt(Math.max(0, lt))}${bl ? ' · 최고 ' + fmt(bl) : ''}</span>`; el.b.classList.toggle('auto', !!me.ab && !inp.brk); el.dr.classList.toggle('on', me.draft > .5); if (ARC) { el.ni.style.width = (me.n * 100).toFixed(1) + '%'; el.n.classList.toggle('on', !!me.on); el.n.classList.toggle('full', me.n > .99); el.nb.classList.toggle('rdy', !me.on && me.n >= .2); el.nb.classList.toggle('on', !!me.on); } }
 // 출발 신호: 빨간 불 다섯이 하나씩 켜지고 한꺼번에 꺼지면 출발
 const lightsEl = [...document.querySelectorAll('#lights i')]; let outAt = 5;
 function lights(n) { lightsEl.forEach((e, i) => e.classList.toggle('r', i < n)); LAMPS.forEach((o, i) => o.material.color.setRGB(i < n ? 3 : .14, i < n ? .1 : .02, i < n ? .06 : .02)); }
@@ -421,7 +565,8 @@ const askTilt = () => { if (tilt.ask || !tilt.on) return; tilt.ask = 1; const R 
 const showTilt = () => $('#tilt').classList.toggle('off', !tilt.on); $('#tilt').onclick = () => { tilt.on = !tilt.on; localStorage.setItem('naerimak-tilt', tilt.on ? '1' : '0'); if (tilt.on) { tilt.ask = 0; askTilt(); } showTilt(); $('#tilt').blur(); }; showTilt();
 const cv = $('#c'); cv.addEventListener('pointerdown', e => { touch.set(e.pointerId, e.clientX); setT(); }); cv.addEventListener('pointermove', e => { if (touch.has(e.pointerId)) { touch.set(e.pointerId, e.clientX); setT(); } }); for (const n of ['pointerup', 'pointercancel']) addEventListener(n, e => { touch.delete(e.pointerId); setT(); });
 const brake = a => { inp.brk = a; el.b.classList.toggle('on', !!a); setT(); }; el.b.addEventListener('pointerdown', e => { e.preventDefault(); try { el.b.setPointerCapture(e.pointerId); } catch { } brake(1); }); for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) el.b.addEventListener(n, () => brake(0));
-addEventListener('keydown', e => { if (e.repeat) return; key[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if ((e.code === 'Enter' || e.code === 'Space') && (state === 'menu' || body.classList.contains('done'))) { go(); return; } if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') brake(1); setT(); });
+{ const nb = $('#nos'); nb.addEventListener('pointerdown', e => { e.preventDefault(); inp.nos = 1; nb.classList.add('dn'); }); for (const n of ['pointerup', 'pointercancel', 'pointerleave']) nb.addEventListener(n, () => nb.classList.remove('dn')); }
+addEventListener('keydown', e => { if (e.repeat) return; key[e.code] = 1; if (/ArrowUp|KeyW|ShiftLeft|ShiftRight/.test(e.code)) inp.nos = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if ((e.code === 'Enter' || e.code === 'Space') && (state === 'menu' || body.classList.contains('done'))) { go(); return; } if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') brake(1); setT(); });
 addEventListener('keyup', e => { key[e.code] = 0; if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') brake(0); setT(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { touch.clear(); for (const k in key) key[k] = 0; brake(0); });
 document.addEventListener('visibilitychange', () => { paused = document.hidden; last = 0; if (au.A) document.hidden ? au.A.suspend() : au.A.resume(); });
 const showMute = () => { if (au.out) au.out.gain.setTargetAtTime(au.on ? .7 : 0, au.A.currentTime, .05); $('#mute .w').setAttribute('d', au.on ? 'M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12' : 'M16 9.5l5 5M21 9.5l-5 5'); }; $('#mute').onclick = () => { au.on = !au.on; localStorage.setItem('naerimak-mute', au.on ? '0' : '1'); showMute(); $('#mute').blur(); }; showMute();
@@ -431,7 +576,7 @@ function go() { if (state === 'load') return; audioStart(); askTilt(); full(); t
 $('#start').onclick = () => go(); $('#again').onclick = () => go();
 $('#back2').onclick = () => { if (state !== 'end') return; state = 'menu'; reset(); mode(''); };
 $('#games [data-g=bike]').onclick = () => { localStorage.setItem('naerimak-game', 'bike'); location.href = './?game=bike'; }; localStorage.setItem('naerimak-game', 'circuit');
-document.querySelector('.sub').textContent = `${MD.name} · ${LAPS}바퀴 · 8대`;
+document.querySelector('.sub').textContent = `${MD.name} · ${LAPS}바퀴 · 8대${ARC ? ' · 아케이드' : ''}`; if (ARC) { body.classList.add('arc'); $('.how').innerHTML = '왼쪽·오른쪽을 눌러 핸들 · 가운데를 누르고 꺾으면 드리프트<br>불꽃 단추를 누르면 부스터'; $('#brk span').textContent = '드리프트'; $('#brk').setAttribute('aria-label', '드리프트'); }
 // 서킷 고르기: 길을 처음부터 다시 지어야 하니 페이지를 새로 연다
 { const sg = $('#cmaps'); for (const c of CIRCUITS) { const b = document.createElement('button'); b.textContent = c.name; if (c === CM) b.className = 'on'; b.onclick = () => { if (c === CM || state !== 'menu') return; localStorage.setItem('circuit-map', c.id); location.href = `race.html?map=${c.id}`; }; sg.append(b); } }
 const showDiff = () => { const sg = $('#diff'); sg.innerHTML = ''; DIFF.forEach((d, i) => { const b = document.createElement('button'); b.textContent = d.name; if (i === diff) b.className = 'on'; b.onclick = () => { diff = i; D = DIFF[i]; localStorage.setItem('circuit-diff', i); showDiff(); }; sg.append(b); }); }; showDiff();
@@ -440,9 +585,9 @@ const wait = () => new Promise(r => setTimeout(r, 0));
 (async () => {
   let n = 0; const tk = () => { $('#load b i').style.width = Math.min(96, ++n * 2.2) + '%'; };
   try {
-    await build(tk); cars = LIVERY.map((lv, i) => { const c = makeCar(lv, i === 0); return Object.assign(c, { i }); }); me = cars[0]; reset(); miniBuild();
+    await build(tk); cars = LIVERY.map((lv, i) => { const c = (ARC ? makeGT : makeCar)(lv, i === 0); return Object.assign(c, { i }); }); me = cars[0]; reset(); miniBuild();
     state = 'go'; count = 0; for (const s of [0, 500, 1000, 1500, 2000, 2500]) { me.d = s; for (const r of cars) if (r !== me) r.d = s + 10 + r.i * 6; for (const r of cars) place(r, .016); view(.016); draw(); tk(); await wait(); }
     reset(); state = 'menu'; mode(''); tick(.016); $('#load').style.opacity = 0; $('#load').style.pointerEvents = 'none'; requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('#load p').textContent = '불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'; }
-  if (/[?&]dev/.test(location.search)) window.G = { get cars() { return cars; }, get me() { return me; }, get state() { return state; }, get T() { return T; }, L, inp, go, renderer, cam, auto(x) { auto = x; }, pause(x) { paused = x; last = 0; }, set pr(x) { pr = x; size(); }, at(d, u = 0, vv = 70) { if (state !== 'go') go(); count = 0; lights(0); $('#lights').classList.remove('on'); T = 1; cars.forEach((r, i) => { r.d = d + (i ? 8 + i * 9 : 0); r.u = i ? ((i % 3) - 1) * 3 : u; r.v = vv; r.vu = 0; r.lap = Math.max(0, Math.floor(r.d / L)); }); camA = hd(md(me.d)); camU = me.u; camY = 0; }, run(k, dt = 1 / 60) { for (let i = 0; i < k; i++) tick(dt); draw(); } };
+  if (/[?&]dev/.test(location.search)) window.G = { get cars() { return cars; }, get me() { return me; }, get state() { return state; }, get T() { return T; }, L, inp, RAMPS, BRIDGES, go, renderer, cam, auto(x) { auto = x; }, pause(x) { paused = x; last = 0; }, set pr(x) { pr = x; size(); }, at(d, u = 0, vv = 70) { if (state !== 'go') go(); count = 0; lights(0); $('#lights').classList.remove('on'); T = 1; cars.forEach((r, i) => { r.d = d + (i ? 8 + i * 9 : 0); r.u = i ? ((i % 3) - 1) * 3 : u; r.v = vv; r.vu = 0; r.lap = Math.max(0, Math.floor(r.d / L)); }); camA = hd(md(me.d)); camU = me.u; camY = 0; }, run(k, dt = 1 / 60) { for (let i = 0; i < k; i++) tick(dt); draw(); } };
 })();
