@@ -55,8 +55,8 @@ const airtime = r => { let y = r.y, vy = r.vy, s = r.s, t = 0; while (t < 5) { t
 const say = (t, c) => { const e = $('#say'); e.textContent = t; e.classList.remove('p'); void e.offsetWidth; e.classList.add('p'); };
 function step(r, x, act, dt) {
   if (r.down) { down(r, dt); return; } if (r.ghost > 0) r.ghost -= dt;
-  const FINISH = K.FINISH, k = curv(r.s), end = r.s > FINISH + 14, lo = left(r.s) + .3, open = K.open(r.s), hi = right(r.s) - .3; r.bo = act && !r.air && r.boost > .01 && !end ? 1 : 0; if (r.bo) r.boost = Math.max(0, r.boost - .42 * dt);
-  if (!r.air) { let vt = (27 + clamp(-slope(r.s) - .2, -.12, .16) * 26 + (r.bo ? 11 : 0)) * r.skill; if (r !== me) vt *= 1 + clamp((me.s - r.s) / 240, D.lo, D.hi) + D.early * (1 - ss(FINISH * .13, FINISH * .65, r.s)); vt *= 1 - .36 * (r.ro || 0); if (end) vt = clamp((FINISH + 50 - Math.abs(r.sd) * 1.5 - r.s) * .5, 0, 22); r.v += (vt - r.v) * (r.bo ? 1.7 : end ? 1.6 : .62) * dt; if (r.v < 12 && !end) r.v += 7 * dt; }
+  const FINISH = K.FINISH, bk = K.MAP.bank ? 1 - K.MAP.bank(r.s) : 1, pc = K.MAP.pace ? K.MAP.pace(r.s) : 1, k = curv(r.s) * bk, end = r.s > FINISH + 14, lo = left(r.s) + .3, open = K.open(r.s), hi = right(r.s) - .3; r.bo = act && !r.air && r.boost > .01 && !end ? 1 : 0; if (r.bo) r.boost = Math.max(0, r.boost - .42 * dt);
+  if (!r.air) { let vt = (27 + clamp(-slope(r.s) - .2, -.12, .16) * 26 + (r.bo ? 11 : 0)) * r.skill; if (r !== me) vt *= 1 + clamp((me.s - r.s) / 240, D.lo, D.hi) + D.early * (1 - ss(FINISH * .13, FINISH * .65, r.s)); vt *= (1 - .36 * (r.ro || 0)) * pc; if (end) vt = clamp((FINISH + 50 - Math.abs(r.sd) * 1.5 - r.s) * .5, 0, 22); r.v += (vt - r.v) * (r.bo ? 1.7 : end ? 1.6 : pc < 1 && vt < r.v ? 1.5 : .62) * dt; if (r.v < 12 && !end) r.v += 7 * dt; }
   const vuT = r.air ? r.vu + x * 2.5 * dt * 4 : x * (4.6 + r.v * .13) - k * r.v * r.v * .40; r.vu = ease(r.vu, vuT, r.air ? 3 : 7.5, dt); r.vu = clamp(r.vu, -9, 9);
   const u0 = r.u, s1 = Math.min(K.L - 8, r.s + r.v * .96 * dt); let u1 = r.u + r.vu * dt, g1 = ground(s1, u1);
   if (!r.air && g1 - r.y > .75 || r.air && g1 - r.y > 2.2 && K.rampAt(s1, u1) > 1) { u1 = u0; r.vu *= -.4; g1 = ground(s1, u1); if (g1 - r.y > .75) g1 = r.y; } // 점프대 옆벽
@@ -68,7 +68,7 @@ function step(r, x, act, dt) {
   if (!r.air) { if (yb > g1 + .05 && r.v > 9) { r.air = .001; r.vy = vy; r.y = yb; r.flip = 0; r.fv = 0; const t = airtime(r); r.big = t > 1.25 ? t : 0; r.plan = t; if (r === me) { if (r.big) { snd.whoosh(.7); snd.crowd('cheer', .55); } } else if (r.big) r.fs = Math.random() < .7 ? 1 : 0; } else { r.vy = clamp((g1 - r.y) / dt, -20, r.v * .62); r.y = g1; } }
   else { r.air += dt; r.vy = vy; r.y = yb; const done = r.flip % TAU;
     if (r.big) { const want = r === me ? act : r.fs && r.air > .25 && r.flip < 5.2; if (want) r.fv = ease(r.fv, 6.9, 9, dt); else if (done > .05 && done < TAU - .05) r.fv = ease(r.fv, done < 1.2 ? -5 : 6.4, 9, dt); else { r.fv = 0; r.flip = Math.round(r.flip / TAU) * TAU; } const f0 = r.flip; r.flip = Math.max(0, r.flip + r.fv * dt); if (!want && Math.floor(f0 / TAU) !== Math.floor(r.flip / TAU) && r.fv > 0) { r.flip = Math.round(r.flip / TAU) * TAU; r.fv = 0; } if (r === me && Math.floor(f0 / TAU) < Math.floor(r.flip / TAU)) snd.whoosh(.35); }
-    if (yb <= g1) land(r, g1, Math.abs(vy - (slope(r.s) * r.v)));
+    if (yb <= g1) land(r, g1, Math.abs(vy - (K.MAP.lands ? (ground(r.s + .6, r.u) - ground(r.s - .6, r.u)) / 1.2 : slope(r.s)) * r.v)); // lands: 내리막 둔덕에 내리면 덜 쿵 한다
   }
 }
 function land(r, g, im) {
@@ -129,7 +129,7 @@ const SPLASH = [.95, .94, .9];
 function brain(r, dt) { // 다른 선수: 안쪽 길을 고르고 앞사람과 벽을 피한다
   const s = r.s + r.v * .7, l = left(s) + .65, h = right(s) - .75; let w = curv(s) * 60 + Math.sin(r.s * .016 + r.sd) * .65; w = mix(mix(l, h, .5), w > 0 ? h : l, clamp(Math.abs(w), 0, .85)); if (K.P(s).free) { w = r.lead * .7 + Math.sin(r.s * .02 + r.sd) * 1.2; for (const q of K.RAMPS) if (s > q.s - 70 && s < q.s + 8) w = q.u + (r.sd % 2 - 1) * 1.6; }
   for (const o of R) if (o !== r && o.s > r.s && o.s - r.s < 9 && Math.abs(o.u - r.u) < 1) w += (r.u >= o.u ? 1 : -1) * 1.2; for (const q of ROCKS) if (q.s > r.s - 1 && q.s < r.s + 40) { if (q.side < 0) w = Math.max(w, q.u + q.r + .75); else w = Math.min(w, q.u - q.r - .75); } if (!me.down && !me.done && T > 6) { const ds = me.s - r.s, du = me.u - r.u; if (Math.abs(ds) < 2.2 && Math.abs(du) < 1.8) { let ag = [0, .3, .5][diff]; if (K.open(r.s) && du > 0) ag *= [0, .4, .8][diff]; w = r.u + Math.sign(du) * ag * 1.4 + (w - r.u) * (1 - ag); } } // 옆에 붙으면 몸으로 민다(어려울수록)
-  w = clamp(w, l, h); const need = curv(r.s) * r.v * r.v * .40; return clamp(((w - r.u) * 2.6 + need) / (4.6 + r.v * .13), -1, 1);
+  w = clamp(w, l, h); const need = curv(r.s) * (K.MAP.bank ? 1 - K.MAP.bank(r.s) : 1) * r.v * r.v * .40; return clamp(((w - r.u) * 2.6 + need) / (4.6 + r.v * .13), -1, 1);
 }
 // 선수끼리 몸싸움: 무거운 쪽(쉬울수록 나)이 덜 밀린다. 부딪힌 뒤 잠깐은 벼랑 쪽으로 밀려 떨어질 수 있다
 const MASS = [1.6, 1.2, 1];
