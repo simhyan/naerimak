@@ -6,7 +6,7 @@ const V3 = THREE.Vector3; export const v = (x, y, z) => new V3(x, y, z), UP = v(
 export const fogU = { c: { value: new THREE.Color() }, d: { value: .001 } };
 
 export async function makeKit(renderer, tick) {
-  const TL = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy()), T = {}, time = { value: 0 };
+  const TL = new THREE.TextureLoader(), an = Math.min(16, renderer.capabilities.getMaxAnisotropy()), T = {}, time = { value: 0 };
   const names = 'snow_n cobble_c cobble_n rock_c rock_n sand_c sand_n stucco_n plaster_c jungle_c jungle_n fall alps_c alps_n puff bush crowd leaf0 leaf2'.split(' ');
   await Promise.all(names.map(async n => { const t = T[n] = await TL.loadAsync(`a/${n}.webp`); if (!/_n$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; if (!/puff|bush|crowd|leaf/.test(n)) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = an; tick(); }));
   const add = (g, geo, mat, o = {}) => { const m = new THREE.Mesh(geo, mat); m.matrixAutoUpdate = false; m.receiveShadow = o.rec ?? true; m.castShadow = !!o.cast; g.add(m); return m; };
