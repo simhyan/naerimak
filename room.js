@@ -1,5 +1,6 @@
 // 같이 하기: 방장 폰이 방 번호를 열고 최대 6명이 들어온다. 폰마다 자기 선수를 굴리고 자리만 나눈다
 import { createNet } from './net.js';
+import { inviteSheet } from './gq.js';
 export const NAMES = ['빨강', '노랑', '파랑', '하양', '초록', '검정'], COLS = ['#d61f2b', '#f2b705', '#2f6fd6', '#eef0f2', '#1f9b52', '#3a3d44'];
 const MAX = 6;
 // G: { load(map, diff), start(slots), pick(), state(), stateOf(), apply(slot, m), toMenu(), gone(slot), changed() }
@@ -12,7 +13,8 @@ export function makeRoom(G) {
   function draw() { // 첫 화면의 방 줄
     const box = $('#roomInfo'); document.body.classList.toggle('inroom', inRoom); document.body.classList.toggle('guest', inRoom && !net.isHost); G.changed();
     if (!inRoom) { box.innerHTML = ''; return; }
-    box.innerHTML = `<div class="rc"><small>방 번호</small><b>${net.code}</b></div><div class="rp">${players.slice().sort((a, b) => a.slot - b.slot).map(p => `<i style="--c:${COLS[p.slot]}">${p.pid === net.pid ? '나' : NAMES[p.slot]}</i>`).join('')}</div><button class="out">나가기</button>`;
+    box.innerHTML = `<div class="rc"><small>방 번호</small><b>${net.code}</b></div><div class="rp">${players.slice().sort((a, b) => a.slot - b.slot).map(p => `<i style="--c:${COLS[p.slot]}">${p.pid === net.pid ? '나' : NAMES[p.slot]}</i>`).join('')}</div><button class="qr">초대 QR</button><button class="out">나가기</button>`;
+    box.querySelector('.qr').onclick = () => inviteSheet(location.origin + location.pathname + '?room=' + net.code, `친구 초대 · 방 번호 ${net.code}`);
     box.querySelector('.out').onclick = leave;
   }
   function onOpen(code) { inRoom = true; busy = false; show(''); msg(''); if (net.isHost) { players = [{ pid: net.pid, slot: 0 }]; mySlot = 0; } draw(); }
@@ -46,6 +48,7 @@ export function makeRoom(G) {
   P.querySelector('.go').onclick = async () => { const c = $('#roomP input').value.replace(/\D/g, ''); if (c.length !== 5) { msg('번호 다섯 자리를 넣어 주세요.'); return; } if (busy) return; busy = true; msg('들어가는 중…'); try { await net.join(c); } catch { onFail('그 번호의 방을 찾지 못했어요.'); } };
   $('#roomP input').addEventListener('keydown', e => { if (e.key === 'Enter') P.querySelector('.go').click(); });
   for (const b of P.querySelectorAll('.x')) b.onclick = () => { show(''); msg(''); };
+  { const c = new URLSearchParams(location.search).get('room') || ''; if (/^\d{5}$/.test(c)) { show('join'); $('#roomP input').value = c; msg('초대받은 방 번호예요. 들어가기를 눌러 주세요.'); } } // 초대 QR로 들어온 사람
   return {
     get on() { return inRoom; }, get host() { return inRoom && net.isHost; }, get slot() { return mySlot; }, get count() { return players.length; },
     begin, leave, menu() { if (inRoom && net.isHost) net.all({ t: 'menu' }); }, picked() { if (inRoom && net.isHost) sendList(); },

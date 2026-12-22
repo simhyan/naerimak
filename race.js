@@ -1,5 +1,6 @@
 // 서킷: 솔숲 서킷을 세 바퀴 도는 포뮬러 경주. 차 뒤 낮은 카메라, 흐린 하늘, 빠를수록 화면 가장자리가 번진다
 import * as THREE from 'three';
+import { capPR, onQuality, mountBar } from './gq.js';
 import { fbm, rnd, clamp, mix, ss } from './track.js';
 import { CIRCUITS } from './maps.js';
 const $ = q => document.querySelector(q), body = document.body, V3 = THREE.Vector3, v = (x = 0, y = 0, z = 0) => new V3(x, y, z), TAU = Math.PI * 2, C = (r, g, b) => new THREE.Color(r, g, b);
@@ -82,8 +83,8 @@ post.uniforms.bl = { value: bRT.texture };
 const bScene = new THREE.Scene(); { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), bloomM); q.frustumCulled = false; bScene.add(q); }
 const pScene = new THREE.Scene(), pCam = new THREE.Camera(); { const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), post); q.frustumCulled = false; pScene.add(q); }
 // 그림 크기: 처음엔 화면 픽셀의 2배까지, 여유가 있으면 화면 픽셀 그대로(폰 3배, 4K 모니터)까지 올린다
-let maxPR = Math.min(devicePixelRatio || 1, 3), pr = Math.min(maxPR, 2), W = 1, H = 1;
-const size = () => { W = innerWidth || 390; H = innerHeight || 844; renderer.setPixelRatio(pr); renderer.setSize(W, H, false); rt.setSize(Math.max(2, W * pr | 0), Math.max(2, H * pr | 0)); bRT.setSize(Math.max(2, W * pr / 8 | 0), Math.max(2, H * pr / 8 | 0)); bloomM.uniforms.px.value.set(1 / Math.max(2, W * pr | 0), 1 / Math.max(2, H * pr | 0)); cam.aspect = W / H; post.uniforms.as.value = W / H; }; addEventListener('resize', size); size();
+let maxPR = Math.min(devicePixelRatio || 1, 3, capPR()), pr = Math.min(maxPR, 2), W = 1, H = 1;
+const size = () => { W = innerWidth || 390; H = innerHeight || 844; maxPR = Math.min(devicePixelRatio || 1, 3, capPR(W, H)); pr = Math.min(pr, maxPR); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); rt.setSize(Math.max(2, W * pr | 0), Math.max(2, H * pr | 0)); bRT.setSize(Math.max(2, W * pr / 8 | 0), Math.max(2, H * pr / 8 | 0)); bloomM.uniforms.px.value.set(1 / Math.max(2, W * pr | 0), 1 / Math.max(2, H * pr | 0)); cam.aspect = W / H; post.uniforms.as.value = W / H; }; addEventListener('resize', size); size(); onQuality(size); mountBar(document.getElementById('gqBar'), { full: false });
 
 // ── 무늬: 캔버스로 그린다 ──
 const cvT = (w, h, f, rep = true) => { const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; if (rep) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t; };
