@@ -137,7 +137,7 @@ function farLand(k, g) {
   const { T, add, tri } = k, M = pos(1300, 0);
   const land = tri({ c: T.rock_c, n: T.rock_n, k: .006, bump: 1.1, hue: .6 });
   const rx = z => M.x + 1100 + Math.sin(z * .0011) * 420 + Math.sin(z * .0031) * 90; // 강줄기
-  const S = 10000, n = 150, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
+  const S = 10000, n = 270, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
   for (let i = 0; i < a.count; i++) {
     const x = a.getX(i) + M.x, z = a.getZ(i) + M.z, d = Math.hypot(x - M.x, (z - M.z) * .8), dr = Math.abs(x - rx(z));
     const r = fbm(x * .0007, z * .0007, 4) * .5 + .5 + fbm(x * .003 + 5, z * .003, 2) * .12, t = clamp(r * 1.6 - .25, 0, 1) * 4, f = Math.floor(t), step = (f + ss(.55, .8, t - f)) / 4; // 층계: 평평한 꼭대기와 가파른 벽

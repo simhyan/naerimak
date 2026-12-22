@@ -142,7 +142,7 @@ export async function build(k, scene, tick) {
 function farLand(k, g) {
   const { T, add, tri } = k, M = pos(1250, 0);
   const landM = tri({ c: T.rock_c, n: T.rock_n, k: .006, bump: 1.1, hue: .6 }), pts = []; for (let s = 0; s <= K.L; s += 40) pts.push(pos(s, 0));
-  const S = 10000, n = 150, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
+  const S = 10000, n = 270, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
   for (let i = 0; i < a.count; i++) {
     const x = a.getX(i) + M.x, z = a.getZ(i) + M.z; let d = 1e9; for (const p of pts) d = Math.min(d, (p.x - x) ** 2 + (p.z - z) ** 2); d = Math.sqrt(d);
     const r = fbm(x * .0007, z * .0007, 4) * .5 + .5 + fbm(x * .003 + 5, z * .003, 2) * .1, t = clamp(r * 1.5 - .2, 0, 1) * 3, f = Math.floor(t), fr = t - f, step = (f + ss(.55, .75, fr)) / 3;

@@ -116,7 +116,7 @@ export async function build(k, scene, tick) {
 function farLand(k, g) {
   const { T, add, tri } = k, M = pos(1450, 0);
   { // 구름바다: 뭉게뭉게 부푼 윗면. 골은 푸른 그늘
-    const S = 16000, n = 230, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
+    const S = 16000, n = 380, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
     for (let i = 0; i < a.count; i++) {
       const x = a.getX(i) + M.x, z = a.getZ(i) + M.z, w = fbm(x * .0006 + 4, z * .0006, 2) * 900;
       const b = Math.abs(ns((x + w) * .0011, (z - w) * .0011)) * .58 + Math.abs(ns(x * .0034 + 9, z * .0034 + w * .001)) * .3 + Math.abs(ns(x * .009 + 3, z * .009)) * .12, sw = fbm(x * .00025, z * .00025 + 7, 2);

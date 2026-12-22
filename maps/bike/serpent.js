@@ -116,7 +116,7 @@ function farLand(k, g) {
   const { T, add, tri, bill } = k, M = pos(1300, 0), cone = v(-300, VY, -4300), cone2 = v(2700, VY, -5000);
   const land = tri({ c: T.rock_c, n: T.rock_n, k: .006, bump: 1.1, hue: .6 });
   { // 바닥과 둘레 산
-    const S = 10000, n = 130, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
+    const S = 10000, n = 260, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
     for (let i = 0; i < a.count; i++) {
       const x = a.getX(i) + M.x, z = a.getZ(i) + M.z, d = Math.hypot(x - M.x, (z - M.z) * .85), dc = Math.min(Math.hypot(x - cone.x, z - cone.z), Math.hypot(x - cone2.x, z - cone2.z) + 400);
       let r = 0, f = .0006, w = 1; for (let o = 0; o < 4; o++) { r += w * Math.pow(1 - Math.abs(ns(x * f + o * 7, z * f - o * 3)), 1.3); f *= 2.05; w *= .35; } r = r * .7 + (fbm(x * .0009, z * .0009, 3) + .4) * .5;

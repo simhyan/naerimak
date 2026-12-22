@@ -48,7 +48,7 @@ export async function build(k, scene, tick) {
 }
 
 function snowHill(k, g, alps, stones, rr, R) {
-  const { T, add, flat, ribbon, Pile, frameAt, along, people, card, rock, portal } = k;
+  const { T, add, fine, flat, ribbon, Pile, frameAt, along, people, card, rock, portal } = k;
   const snow = flat({ n: T.snow_n, rep: new THREE.Vector2(1 / 7, 1 / 7), bump: .85, rough: .62, env: .5 }), us = [];
   for (const a of [0, 2, 4, 5.5, 7, 8.2, 9.2, 10.3, 12, 15, 20, 27, 36, 48, 64, 84, 110, 145]) { us.push(a); if (a) us.unshift(-a); }
   const prof = (s, u) => { const a = Math.max(0, Math.abs(u) - 8.4); let y = ground(s, u) - K.rampAt(s, u); if (a > 0) y += .95 * ss(0, 2.2, a) * (1 + .5 * ns(s * .2, u)) - Math.max(0, a - 2) * .06 + fbm(s * .03, u * .035 + 4, 4) * 15 * ss(2, 40, a) + (u < 0 ? 9 * ss(4, 34, a) : -5 * ss(6, 40, a)) - Math.pow(Math.max(a - 30, 0), 1.3) * .2; return y; };
@@ -60,10 +60,10 @@ function snowHill(k, g, alps, stones, rr, R) {
     const p = new Pile(), y0 = ground(r.s + .1, 0) - .3, y1 = ground(r.s, 0) + .02, q = (u, y) => pos(r.s, u).setY(y); for (let i = 0; i < 6; i++) { const a = r.u - r.w + i / 3 * r.w, b = a + r.w / 3; p.quad(q(b, y0), q(a, y0), q(a, y1), q(b, y1), [.8, .85, .95], [0, 0, 1, 0, 1, 2, 0, 2]); } add(g, p.geo(), snow, { cast: 1 });
   }
   { // 멀리 선 산
-    const S = 7200, n = 230, mg = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = mg.attributes.position, uv = mg.attributes.uv, mid = pos(430, 0);
+    const S = 7200, n = 360, mg = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = mg.attributes.position, uv = mg.attributes.uv, mid = pos(430, 0);
     const H = (x, z) => { x = (x / 3000 % 1 + 1) % 1 * 256; z = (z / 3000 % 1 + 1) % 1 * 256; const i = x | 0, j = z | 0, f = x - i, e = z - j, q = (a, b) => alps[(b & 255) * 256 + (a & 255)] / 65535; return mix(mix(q(i, j), q(i + 1, j), f), mix(q(i, j + 1), q(i + 1, j + 1), f), e); };
     for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), d = Math.hypot(x, z * .85); a.setY(i, mid.y - 330 + H(x, z) * (110 + 640 * ss(420, 1900, d)) - 140 * (1 - ss(150, 700, d))); uv.setXY(i, x / 3000, -z / 3000); } mg.computeVertexNormals();
-    const m = add(g, mg, new THREE.MeshStandardMaterial({ map: T.alps_c, normalMap: T.alps_n, normalScale: new THREE.Vector2(.9, .9), roughness: .85, envMapIntensity: .5 }), { rec: false }); m.position.set(mid.x, 0, mid.z); m.updateMatrix();
+    const m = add(g, mg, fine(new THREE.MeshStandardMaterial({ map: T.alps_c, normalMap: T.alps_n, normalScale: new THREE.Vector2(.9, .9), roughness: .85, envMapIntensity: .5 }), T.rock_c, T.rock_n, 24), { rec: false }); m.position.set(mid.x, 0, mid.z); m.updateMatrix();
   }
   const poles = [], nets = new Pile(), crowd = [], st = [[], []];
   for (let s = 24; s < Z.t1 - 12; s += 8) for (const e of [-1, 1]) poles.push({ s, p: pos(s, e * 9.1).setY(prof(s, e * 9.1) + .9), rz: rr(-.05, .05), c: (s / 8 | 0) % 2 ? [.95, .16, .05] : [.04, .22, .8] });

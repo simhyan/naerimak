@@ -30,6 +30,13 @@ export async function makeKit(renderer, tick) {
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (night ? 'reflectedLight.directDiffuse*=0.;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vLm*(.55+.45*dot(nw,normalize(vNW)));' : ''));
     }; return m;
   };
+  // 넓게 늘려 바른 무늬 위에 촘촘한 잔무늬를 한 겹 더(가까이 봐도 뭉개지지 않게)
+  const fine = (m, c, n, k, a = .45) => { m.customProgramCacheKey = () => 'fine' + k; m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, { fC: { value: c }, fN: { value: n }, fK: { value: k }, fA: { value: a } });
+    s.fragmentShader = 'uniform sampler2D fC,fN;uniform float fK,fA;\n' + s.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
+      vec3 fc=texture2D(fC,vMapUv*fK).rgb;diffuseColor.rgb*=mix(vec3(1.),fc/max(dot(fc,vec3(.333)),.05)*(.55+.9*dot(fc,vec3(.333))),fA);`).replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      {vec3 fn=texture2D(fN,vMapUv*fK).xyz*2.-1.;normal=normalize(normal+tbn*vec3(fn.xy*.8,0.));}`);
+  }; return m; };
   // 바닥: 가로 u, 세로 s로 펴 바른다
   const flat = ({ c, n, rep, bump = 1, night = 0, rough = .9, wet = 0, env = .6 }) => {
     const m = new THREE.MeshStandardMaterial({ map: c || null, normalMap: n, roughness: rough, vertexColors: true, normalScale: new THREE.Vector2(bump, bump), envMapIntensity: env });
@@ -88,5 +95,5 @@ export async function makeKit(renderer, tick) {
   const portal = (g, s, col, rings) => { const M = 33, f = dirF(s), q = new THREE.BufferGeometry(), P = [], C = [], I = []; for (let k = 0; k <= rings; k++) for (let j = 0; j < M; j++) { const e = k === 0 ? 0 : Math.pow(k / rings, 1.6) * 52 + .6, [u, h] = arch(s, j, M, e), w = e ? fbm(u * .09 + 3, h * .09, 4) : 0, p = pos(s, u + w * e * .1, h - e * .16).addScaledVector(f, k ? w * (2 + e * .22) + e * .16 - 1 : 0); P.push(p.x, p.y, p.z); C.push(...col(clamp(h / 45, 0, 1), k)); if (k < rings && j < M - 1) { const i = k * M + j; I.push(i, i + 1, i + M, i + 1, i + M + 1, i + M); } } q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); q.setIndex(I); q.computeVertexNormals(); add(g, q, rock2); };
   const floor = (g, s0, s1, cA, cB) => ribbon(g, dirt, s0, s1, 1.2, 9, (s, j) => { const u = mix(left(s) - .9, right(s) + .9, j / 8), a = ss(26, 0, s - s0), b = ss(34, 0, s1 - s); return [u, K.ground(s, u), ...[0, 1, 2].map(i => .05 + cA[i] * a * .7 + cB[i] * b * .9)]; });
   const bore = (g, s0, s1, cA, cB) => { const M = 20; ribbon(g, rock2, s0, s1, 1.2, M, (s, j) => { const a = ss(26, 0, s - s0), b = ss(34, 0, s1 - s); return [...arch(s, j, M), ...[0, 1, 2].map(i => .045 + cA[i] * a * .8 + cB[i] * b)]; }, { rel: 1, flip: 1 }); floor(g, s0, s1, cA, cB); };
-  return { T, time, an, add, tri, flat, card, lamps, bake, ribbon, Pile, frameAt, inst, along, people, bushes, blob, bill, rock, rock2, dirt, portal, bore };
+  return { T, time, an, add, tri, fine, flat, card, lamps, bake, ribbon, Pile, frameAt, inst, along, people, bushes, blob, bill, rock, rock2, dirt, portal, bore };
 }
