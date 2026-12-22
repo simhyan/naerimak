@@ -13,6 +13,7 @@ export const MAPS = [
   { id: 'canyon', name: '사막 노을', stars: 4, load: two('canyon', () => import('./maps/bike/desert.js'), () => import('./maps/bike/dusk.js'), { rock: [.85, .5, .36] }) },
   { id: 'firesnow', name: '눈과 불', stars: 4, load: two('firesnow', () => import('./maps/bike/serpent.js'), () => import('./maps/bike/volcano.js'), { rock: [.5, .5, .52] }) },
   { id: 'ridge', name: '구름 능선', stars: 4, load: () => import('./maps/bike/ridge.js') },
+  { id: 'arena', name: '흙 경기장', stars: 3, load: () => import('./maps/bike/arena.js') },
 ];
 export const CIRCUITS = [
   { id: 'sol', name: '솔숲 서킷', stars: 3, load: () => import('./maps/circuit/sol.js') },

@@ -6,4 +6,6 @@
 관중 함성: 실제 녹음 (Freesound / CC0)
 눈·바위·돌바닥·폭포·산 재질, 자전거, 길, 도시: 새로 만듦
 피오르 찻길 아스팔트 결: Poly Haven asphalt_02 (CC0), 손발박자에서 가져옴
+흙 경기장 흙바닥과 바퀴 자국 무늬: Poly Haven dirt_floor, muddy_tracks, moon_track_01 (CC0). 하늘: Poly Haven Kloofendal 48d (CC0)
+서킷의 하늘·아스팔트·잔디·기와·돌담 무늬와 나무: Poly Haven (CC0)
 3D 엔진: three.js (MIT)

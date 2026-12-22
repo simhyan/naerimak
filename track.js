@@ -12,7 +12,8 @@ export let L = 2720, FINISH = 2600, MAP = null;
 export const Z = {}, RAMPS = [], PARTS = [];
 let turn, grade, wl, wr, LEDGES = [], HUMPS = [], hd, px, py, pz, bumpF = () => 0, openF = () => false;
 const steps = (list, rad) => { const a = new Float32Array(L + 2), o = new Float32Array(L + 2); let j = 0; for (let i = 0; i <= L + 1; i++) { while (j < list.length - 1 && i >= list[j][0]) j++; a[i] = list[j][1]; } for (let p = 0; p < 2; p++) { for (let i = 0; i <= L + 1; i++) { let s = 0; for (let k = -rad; k <= rad; k++) s += a[clamp(i + k, 0, L + 1)]; o[i] = s / (2 * rad + 1); } a.set(o); } return a; };
-// def: { L, finish, turn:[[어디까지, 1미터에 몇 도]], grade:[[어디까지, 기울기]], wl, wr:[[어디까지, 반폭]], smooth:[굽이, 기울기, 폭], ramps, ledges, humps, bump(s,u), open(s), Z, parts:[{to,...}] }
+// def: { L, finish, turn:[[어디까지, 1미터에 몇 도]], grade:[[어디까지, 기울기]], wl, wr:[[어디까지, 반폭]], smooth:[굽이, 기울기, 폭], ramps, ledges, humps, bump(s,u), open(s), Z, parts:[{to,...}],
+//        bank(s): 턴의 둑이 받쳐 주는 정도 0~1, pace(s): 그 자리 빠르기 배율, lands: 내려앉는 땅의 기울기를 따진다 (셋 다 없어도 된다) }
 export function use(def) {
   MAP = def; L = def.L; FINISH = def.finish; const sm = def.smooth || [11, 7, 6];
   for (const k in Z) delete Z[k]; Object.assign(Z, def.Z || {});
