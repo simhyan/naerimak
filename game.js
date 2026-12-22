@@ -246,7 +246,15 @@ const full = () => { const d = document.documentElement; if (!matchMedia('(point
 if (IOS && !ALONE && !KAKAO) { // 아이폰 사파리: 위로 쓸어 올려 주소창을 숨기게 하고, 숨기기 전까지 안내를 띄운다(아이패드는 전체 화면이 되니 안내만)
   let shut = false; const IPH = /iPhone|iPod/.test(UA); if (IPH) { document.documentElement.classList.add('sc'); history.scrollRestoration = 'manual'; }
   const hint = () => $('#ios').classList.toggle('on', !shut && (!IPH || scrollY < 12)); hint(); addEventListener('scroll', hint, { passive: true }); addEventListener('resize', hint);
-  $('#ios button').onclick = () => { shut = true; hint(); }; }
+  $('#ios button').onclick = () => { shut = true; hint(); };
+  if (IPH) { // 시험: 아이폰은 동영상만 전체 화면이 된다. 게임 화면을 동영상으로 흘려보내 그 동영상을 전체 화면으로 연다. 그동안 화면 누르기는 안 먹고 기울이기로만 조종한다
+    const b = document.createElement('button'); b.id = 'fs'; b.setAttribute('aria-label', '전체 화면(시험)'); b.style.cssText = 'position:absolute;right:102px;top:calc(env(safe-area-inset-top) + 4px);width:44px;height:44px;border:0;background:none;padding:10px;pointer-events:auto;color:#fff;z-index:5';
+    b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="width:24px;height:24px;display:block"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>'; body.append(b);
+    let vid = null; b.onclick = () => { try { const c = $('#c'); if (!c.captureStream) { tip('이 아이폰에서는 전체 화면을 열 수 없어요'); return; }
+      if (!vid) { vid = document.createElement('video'); vid.muted = true; vid.playsInline = true; vid.setAttribute('playsinline', ''); vid.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:.01;pointer-events:none'; body.append(vid); vid.srcObject = c.captureStream(60); vid.addEventListener('webkitendfullscreen', () => { vid.play().catch(() => { }); }); }
+      const open = () => { try { vid.webkitEnterFullscreen(); } catch { tip('전체 화면을 열지 못했어요. 한 번 더 눌러 주세요'); } }; const p = vid.play(); if (vid.readyState >= 1) open(); else { vid.addEventListener('loadedmetadata', open, { once: true }); p?.catch?.(() => { }); }
+    } catch { tip('전체 화면을 열지 못했어요'); } }; }
+}
 function go(fromRoom) { if (state === 'load') return; if (room.on && fromRoom !== true) { if (KAKAO) { openOut(); return; } askTilt(); full(); if (room.host) room.begin(); return; } if (rand && played) { played = false; if (state === 'end') { state = 'menu'; reset(); mode(''); } loadMap(other()).then(() => go(fromRoom)); return; } if (KAKAO) { openOut(); return; } played = true; snd.start(); askTilt(); tilt.n = null; tiltCheck(); full(); reset(); mode('run'); state = 'go'; count = 3.4; zoneNow = -1; document.activeElement?.blur(); }
 $('#roomB').addEventListener('click', e => { if (KAKAO) { e.stopImmediatePropagation(); openOut(); } else full(); }, true); for (const q of ['#roomP .mk', '#roomP .go']) $(q).addEventListener('click', full, true); // 손님도 누를 때 전체 화면
 $('#start').onclick = () => game === 'circuit' ? toCircuit() : go(); $('#again').onclick = () => go();
