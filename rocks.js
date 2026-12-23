@@ -95,25 +95,26 @@ export function makeRocks(W0, list, tint) {
   const group = new THREE.Group(), chunks = new Map();
   group.matrixAutoUpdate = false;
   if (!list.length) return group;
-  const mat = W0.tri({ c: W0.T.rock_c, n: W0.T.rock_n, k: .35, bump: 1.3, hue: .8 });
+  // tint: [빨강, 초록, 파랑, 1이면 눈이 얹힘] 또는 코스 위치마다 달라지는 함수
+  const stoneMat = {}, matOf = snow => stoneMat[snow] ||= W0.tri({ c: W0.T.rock_c, n: W0.T.rock_n, k: .35, bump: 1.4, hue: .8, cap: snow ? [.84, .88, .95, .74] : undefined });
   // 최대 40 × (20 × 11² + 14 × 80) = 141,600 삼각형
   const rock = core(10), chip = core(1);
   for (const { s, u, r, h, k } of list) {
-    const key = Math.floor(s / 200);
+    const tone = typeof tint === 'function' ? tint(s) : tint, key = Math.floor(s / 200) + (tone[3] ? 'n' : '');
     if (!chunks.has(key)) chunks.set(key, []);
     const parts = chunks.get(key), rand = K.rnd(1 + ((k >>> 0) % 2147483646));
-    parts.push(stone(rock, s, u, r, h, rand, tint, false));
+    parts.push(stone(rock, s, u, r, h, rand, tone, false));
     // 자갈은 한쪽에 조금 더 모이도록 흩뿌린다.
     const count = 6 + Math.floor(rand() * 9), side = rand() * 2 * Math.PI;
     for (let i = 0; i < count; i++) {
       const a = side + (rand() - .5) * (i < 4 ? 1.7 : 2 * Math.PI);
       const size = .05 + .2 * rand() ** 2, dist = r * .94 + size * .5 + .4 * rand() ** 2;
       parts.push(stone(chip, s + Math.sin(a) * dist, u + Math.cos(a) * dist,
-        size * .5, size * (.32 + .43 * rand()), rand, tint, true));
+        size * .5, size * (.32 + .43 * rand()), rand, tone, true));
     }
   }
-  for (const parts of chunks.values()) {
-    const mesh = new THREE.Mesh(mergeGeometries(parts), mat);
+  for (const [key, parts] of chunks) {
+    const mesh = new THREE.Mesh(mergeGeometries(parts), matOf(String(key).endsWith('n') ? 1 : 0));
     mesh.matrixAutoUpdate = false;
     mesh.castShadow = mesh.receiveShadow = true;
     group.add(mesh);

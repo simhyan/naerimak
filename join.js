@@ -15,7 +15,7 @@ export function join(id, A, B, o = {}) {
   const pa = a.parts.map(p => ({ ...p })), pb = b.parts.filter(p => !p.to || p.to > b0 + 30).map(p => ({ ...p, to: p.to && p.to + D, blend: p.blend && [p.blend[0] + D, p.blend[1] + D] }));
   pa[pa.length - 1].to = J; pa[pa.length - 1].blend = [J - 40, J + 4];
   const def = {
-    id, L: D + b.L, finish: D + b.finish, Z: {},
+    id, L: D + b.L, finish: D + b.finish, sun: a.sun, Z: {},
     turn: [...cut(a.turn, J), ...shift(from(b.turn, b0), D)], grade: [...cut(a.grade, J), ...shift(from(b.grade, b0), D)],
     wl: [...cut(a.wl, J), ...shift(from(b.wl, b0), D)], wr: [...cut(a.wr || a.wl, J), ...shift(from(b.wr || b.wl, b0), D)],
     ramps: [...(a.ramps || []), ...(b.ramps || []).filter(r => r.s - r.len > b0 + 10).map(r => ({ ...r, s: r.s + D }))],
@@ -33,7 +33,8 @@ export function join(id, A, B, o = {}) {
     // 앞 맵
     a.mid = 1; K.use(a); const wa = await A.build(k, scene, tick); delete a.mid;
     // 뒤 맵: 무리 하나에 지어 두었다가 옮긴다
-    const gb = new THREE.Group(), l0 = k.lamps.length; b.cont = 1; K.use(b); const wb = await B.build(k, gb, tick); delete b.cont;
+    const gb = new THREE.Group(), l0 = k.lamps.length, sun = k.sun.clone(); b.cont = 1; { K.use(def); const h = K.head(D + b0 + 40); K.use(b); k.sun.applyAxisAngle(new THREE.Vector3(0, 1, 0), h - K.head(b0 + 40)); } // 돌려 놓을 것이므로 해도 그만큼 거꾸로 돌려 둔다
+    const wb = await B.build(k, gb, tick); k.sun.copy(sun); delete b.cont;
     const sb = b0 + 40, pB = K.pos(sb, 0), hB = K.head(sb); const chk = [b0 + 5, b0 + 40, 300, 1000, b.finish].map(q => [q, K.pos(q, 2)]);
     K.use(def); const pC = K.pos(D + sb, 0), hC = K.head(D + sb);
     gb.rotation.y = hB - hC; gb.updateMatrix(); const R = new THREE.Matrix4().makeRotationY(gb.rotation.y); gb.position.copy(pC).sub(pB.clone().applyMatrix4(R)); gb.updateMatrixWorld(true); scene.add(gb);
