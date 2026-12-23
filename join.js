@@ -15,7 +15,7 @@ export function join(id, A, B, o = {}) {
   const pa = a.parts.map(p => ({ ...p })), pb = b.parts.filter(p => !p.to || p.to > b0 + 30).map(p => ({ ...p, to: p.to && p.to + D, blend: p.blend && [p.blend[0] + D, p.blend[1] + D] }));
   pa[pa.length - 1].to = J; pa[pa.length - 1].blend = [J - 40, J + 4];
   const def = {
-    id, L: D + b.L, finish: D + b.finish, Z: {},
+    id, J, D, ids: [a.id, b.id], L: D + b.L, finish: D + b.finish, Z: {},
     turn: [...cut(a.turn, J), ...shift(from(b.turn, b0), D)], grade: [...cut(a.grade, J), ...shift(from(b.grade, b0), D)],
     wl: [...cut(a.wl, J), ...shift(from(b.wl, b0), D)], wr: [...cut(a.wr || a.wl, J), ...shift(from(b.wr || b.wl, b0), D)],
     ramps: [...(a.ramps || []), ...(b.ramps || []).filter(r => r.s - r.len > b0 + 10).map(r => ({ ...r, s: r.s + D }))],
