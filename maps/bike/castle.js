@@ -75,7 +75,7 @@ export async function build(k, scene, tick) {
 
   castle(); tick(); scaffold(); tick(); bridge(); tick(); village(); tick(); far(); tick();
   // 가장자리의 잔돌과 풀: 성벽 길은 담 밑에만, 마을은 집 밑동에
-  for (let i = 0; i < GR.length; i++) { const a = i ? GR[i][0] : 4, b = Math.min(GR[i][1], K.L - 4); verge(G[i], a, b, { L: s => left(s) - .02, R: s => right(s) - .02, n: 3.4, g: .8, q: [3, 3, 5], k: .34, gc: [.9, 1, .8], w: .42, cut: 2, kx: .09, c: s => s > ZZ.bre ? [.34, .32, .29] : [.55, .52, .47], skip: s => s > ZZ.gate - 2 && s < ZZ.br && brk(s) < .3 || s > ZZ.ramp - 20 && s < ZZ.gape + 3 || s > ZZ.sq }); }
+  for (let i = 0; i < GR.length; i++) { const a = i ? GR[i][0] : 4, b = Math.min(GR[i][1], K.L - 4); verge(G[i], a, b, { L: s => left(s) - .02, R: s => right(s) - .02, n: 3.4, g: 1.9, q: [3, 3, 5], k: .34, gc: [.9, 1, .8], w: .42, cut: 2, kx: .09, c: s => s > ZZ.bre ? [.34, .32, .29] : [.55, .52, .47], skip: s => s > ZZ.gate - 2 && s < ZZ.br && brk(s) < .3 || s > ZZ.ramp - 20 && s < ZZ.gape + 3 || s > ZZ.sq }); }
 
   for (const key in ch) { const c = ch[key], g = grp(c.s); for (const n of NAMES) if (c[n].p.length) add(g, c[n].geo(), M[n], { cast: n !== 'glass' && n !== 'slit' && n !== 'trim' }); }
   for (let i = 0; i < GR.length; i++) { ivy(G[i], vine[i]); bushes(G[i], bush[i]); await trees(G[i], 'leaf', wood[i]); boulders(G[i], rub.filter(e => gi(e.s) === i), rockM); }

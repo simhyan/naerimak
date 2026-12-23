@@ -197,7 +197,7 @@ export async function build(k, scene, tick) {
   { const w = cut(plants.map(e => ({ ...e, ry: rr(0, 6), c: shade(e.c || [1, 1.05, .85], rr(.8, 1.12)) })), VC); bushes(G[0], w[0]); bushes(G[5], w[1]); const i = cut(vines, VC); ivy(G[0], i[0]); ivy(G[5], i[1]);
     const lathe = new THREE.LatheGeometry([[0, 0], [.27, 0], [.3, .04], [.4, .62], [.46, .64], [.47, .8], [.41, .81], [.38, .72], [0, .7]].map(([x, y]) => new THREE.Vector2(x, y)), 18), j = cut(pots, VC); along(G[0], lathe, potM, j[0], { cast: 1 }); along(G[5], lathe, potM, j[1], { cast: 1 }); }
   { const bl = []; for (let i = 0; i < 420; i++) { const s = rr(10, 735), e = R() < .45 ? -1 : 1, a = e < 0 ? rr(10, 60) : rr(12, 110), q = rr(.8, 2.4); bl.push({ s, p: pos(s, e < 0 ? left(s) - a : right(s) + a).setY(low(s, e, a) - .1), ry: rr(0, 6), k: q, q: R() * 3 | 0, c: shade(MQ, rr(.75, 1.12)) }); } const bc = cut(bl, VC); bushes(G[0], bc[0]); bushes(G[5], bc[1]); }
-  for (const [g, a, b] of [[G[0], 30, VC], [G[5], VC, ZZ.v1]]) verge(g, a, b, { mat: stM, c: [.8, .78, .7], n: 1.6, kx: .1, g: .5, q: [3, 6, 5], k: .34, gc: [1.05, 1.05, .8], w: .35, L: s => left(s) - .55, R: s => right(s) + .3 });
+  for (const [g, a, b] of [[G[0], 30, VC], [G[5], VC, ZZ.v1]]) verge(g, a, b, { mat: stM, c: [.8, .78, .7], n: 1.6, kx: .1, g: 1, q: [3, 6, 5], k: .34, gc: [1.05, 1.05, .8], w: .35, L: s => left(s) - .55, R: s => right(s) + .3 });
   tick();
 
   // ── 해안 돌길: 낮은 돌담, 바위 비탈, 낭떠러지 ──
@@ -211,7 +211,7 @@ export async function build(k, scene, tick) {
     bill(G[1], foam.filter(e => e.s < CC), 0, [.9, .93, .94]); bill(G[6], foam.filter(e => e.s >= CC), 0, [.9, .93, .94]);
     for (let i = 0; i < 1500; i++) { const s = rr(s0 - 20, s1), e = R() < .84, a = e ? rr(1.6, 75) * rr(.2, 1) : rr(1.2, 3.2), u = e ? left(s) - a : right(s) + a, y = low(s, e ? -1 : 1, a), q = (e ? rr(.4, 1.5) : rr(.35, .9)) * (1 + a * .012), kd = R(); if (!e && inGap(s)) continue; if (R() > ns(s * .06 + 4, a * .09) * .6 + .7) continue; bl.push({ s, p: pos(s, u).setY(y - .08), ry: rr(0, 6), k: q, q: kd < .62 ? R() * 3 | 0 : kd < .9 ? 3 : 6, c: shade(kd >= .62 && kd < .9 ? [1.25, 1.12, .8] : MQ, rr(.72, 1.12)) }); }
     { const [a, b] = cut(bl, CC); bushes(G[1], a); bushes(G[6], b); }
-    for (const [g, a, b] of [[G[1], ZZ.v1, CC], [G[6], CC, ZZ.c1 + 60]]) verge(g, a, b, { mat: stM, c: [.95, .93, .84], n: 4, kx: .22, g: 1, q: [3, 3, 1, 6], k: .4, gc: [1.2, 1.1, .8], w: .5, L: s => left(s) - .75, R: s => right(s) + .25, 1: { n: 2, kx: .08, w: .2 } });
+    for (const [g, a, b] of [[G[1], ZZ.v1, CC], [G[6], CC, ZZ.c1 + 60]]) verge(g, a, b, { mat: stM, c: [.95, .93, .84], n: 4, kx: .22, g: 2.4, q: [3, 3, 1, 6], k: .4, gc: [1.2, 1.1, .8], w: .5, L: s => left(s) - .75, R: s => right(s) + .25, 1: { n: 2, kx: .08, w: .2 } });
     for (let i = 0; i < 46; i++) { const s = rr(s0, s1 - 30), a = rr(4, 60) * rr(.4, 1); treeAt(s, left(s) - a, R() < .4 ? 'c' : R() < .5 ? 'p' : 'o', low(s, -1, a)); } await flushTrees(G[1], G[6], CC);
     // 열린 곳 양 끝 돌기둥
     const bp = [new Pile(), new Pile()]; for (const [a, b] of GAPS) for (const s of [a - 1.4, b + 1.4]) bp[s < CC ? 0 : 1].box(frameAt(s, right(s) + .58, ground(s, right(s)) - base(s), 1), -.3, .3, -.3, 1.2, -.3, .3, WL); add(G[1], bp[0].geo(), wallStone, { cast: 1 }); add(G[6], bp[1].geo(), wallStone, { cast: 1 });

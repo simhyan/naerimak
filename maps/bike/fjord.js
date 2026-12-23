@@ -124,9 +124,9 @@ export async function build(k, scene, tick) {
   // 길가: 부서진 아스팔트 조각, 자갈, 풀
   const stM = tri({ c: T.rock_c, n: T.rock_n, k: .4, bump: 1.2, hue: .6 }), gc = [.98, 1.1, .8];
   verge(G[0], 30, 420, { mat: stM, c: [.62, .62, .6], n: 2.4, kx: .16, g: 0, w: .4, L: s => left(s) - .5, R: s => right(s) + .5 });
-  verge(G[0], 420, P1 + 20, { mat: stM, c: [.6, .6, .57], n: 4, kx: .26, g: 1.4, k: .42, q: [3, 3, 1], gc, w: .6, L: s => left(s) - .45, R: s => right(s) + .45, skip: (s, e) => snowQ(s, .5, ground(s, e < 0 ? left(s) : right(s))) > .3 && ns(s, 5) > -.4 });
-  verge(G[1], P1 + 20, P2 - 10, { mat: stM, c: [.6, .58, .52], q: [3, 3, 3, 6], k: .45, gc, w: .6, L: s => left(s) - .4, R: s => er(s) - .1, '-1': { n: 5, kx: .22, g: 2 }, 1: { n: 3.4, kx: .24, g: 1.2, cut: 1 }, skip: s => K.rampAt(s, 0) > .05 });
-  verge(G[2], P2 - 10, L - 4, { mat: stM, c: [.42, .43, .42], n: 3, kx: .2, g: 2, q: [3, 3, 5, 6], k: .45, gc, w: .5, L: s => left(s) - .45, R: s => right(s) + .45 });
+  verge(G[0], 420, P1 + 20, { mat: stM, c: [.6, .6, .57], n: 4, kx: .26, g: 2.6, k: .42, q: [3, 3, 1], gc, w: .6, L: s => left(s) - .45, R: s => right(s) + .45, skip: (s, e) => snowQ(s, .5, ground(s, e < 0 ? left(s) : right(s))) > .3 && ns(s, 5) > -.4 });
+  verge(G[1], P1 + 20, P2 - 10, { mat: stM, c: [.6, .58, .52], q: [3, 3, 3, 6], k: .45, gc, w: .6, L: s => left(s) - .4, R: s => er(s) - .1, '-1': { n: 5, kx: .22, g: 3.4 }, 1: { n: 3.4, kx: .24, g: 2.2, cut: 1 }, skip: s => K.rampAt(s, 0) > .05 });
+  verge(G[2], P2 - 10, L - 4, { mat: stM, c: [.42, .43, .42], n: 3, kx: .2, g: 3.4, q: [3, 3, 5, 6], k: .45, gc, w: .5, L: s => left(s) - .45, R: s => right(s) + .45 });
 
   // ── 마을: 가로 나무판 집, 흰 창틀, 풀 덮인 지붕, 돌담, 가로등 ──
   const wallM = tri({ c: T.plank_c, n: T.plank_n, k: .62, bump: .9, hue: .35, rough: .82, mono: [1, 1, 1, .85] }), trimM = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .7, envMapIntensity: .7 });

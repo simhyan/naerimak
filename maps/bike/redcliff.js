@@ -132,7 +132,7 @@ export async function build(k, scene, tick) {
   toes.forEach((q, i) => st[grp(q.s)].push({ s: q.s, p: pos(q.s, q.u).setY(q.y + q.k * .12), k: q.k, c: rockC(q.s, i * 2 % 6, .88) })); // 점프대 밑자락에 굴러 내린 돌
   st.forEach((l, i) => boulders(G[i], l, stM));
   // 길가: 벽 밑에는 부스러진 돌, 낭떠러지 쪽에는 가장자리를 따라 난 풀과 돌
-  [[4, 850], [850, 1700], [1700, L - 4]].forEach(([a, b], i) => verge(G[i], a, b, { mat: stM, c: [.8, .6, .49], gc: [1.2, 1.1, .8], q: [3, 3, 1], k: .42, L: s => left(s) - .3, R: s => er(s) - .1, '-1': { n: 5, kx: .24, g: .5, w: .55 }, 1: { n: 3.4, kx: .2, g: .8, w: .6, cut: 1 }, skip: s => wk(s) > .1 || K.rampAt(s, 0) > .05 }));
+  [[4, 850], [850, 1700], [1700, L - 4]].forEach(([a, b], i) => verge(G[i], a, b, { mat: stM, c: [.8, .6, .49], gc: [1.2, 1.1, .8], q: [3, 3, 1], k: .42, L: s => left(s) - .3, R: s => er(s) - .1, '-1': { n: 5, kx: .24, g: 1.5, w: .55 }, 1: { n: 3.4, kx: .2, g: 1.9, w: .6, cut: 1 }, skip: s => wk(s) > .1 || K.rampAt(s, 0) > .05 }));
   tick();
 
   // ── 문과 관중 ──

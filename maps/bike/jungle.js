@@ -213,7 +213,7 @@ export async function build(k, scene, tick) {
   byG(bu).forEach((l, i) => l.length && bushes(G[i], l)); byG(stones).forEach((l, i) => boulders(G[i], l, stoneM)); byG(vine).forEach((l, i) => ivy(G[i], l)); for (const [i, l] of byG(back).entries()) await trees(G[i], 'leaf', l);
   { const fr = card(frondTex(an), { glow: .9 }), bn = card(bananaTex(an), { glow: 1.1 }); byG(palms).forEach((l, i) => fronds(G[i], l, fr)); byG(broad).forEach((l, i) => fronds(G[i], l, bn)); }
   // 길가에 쌓인 낙엽 더미 같은 풀과 잔돌
-  { let a = 4; for (const c of [...BR.map(([c, h]) => [c - h - 4, c + h + 4]), [LL - 4, LL]]) { span(a, c[0], (g, x, y) => verge(g, x, y, { L: left, R: right, y: (s, u) => u < left(s) || u > right(s) ? Math.max(TY(s, u), ground(s, u)) : ground(s, u), n: 2.6, g: 1.5, q: [5, 3, 5, 3], k: .5, gc: [.95, 1.05, .8], w: .8, c: [.34, .27, .2], cut: 0, skip: (s, e) => e > 0 && og(s) > .3 })); a = c[1]; } }
+  { let a = 4; for (const c of [...BR.map(([c, h]) => [c - h - 4, c + h + 4]), [LL - 4, LL]]) { span(a, c[0], (g, x, y) => verge(g, x, y, { L: left, R: right, y: (s, u) => u < left(s) || u > right(s) ? Math.max(TY(s, u), ground(s, u)) : ground(s, u), n: 2.6, g: 3.4, q: [5, 3, 3, 5, 3], k: .5, gc: [.95, 1.05, .8], w: .8, c: [.34, .27, .2], cut: 0, skip: (s, e) => e > 0 && og(s) > .3 })); a = c[1]; } }
   tick();
 
   // 나뭇잎 사이 비스듬한 빛줄기 (가벼운 판 몇 장)
