@@ -21,6 +21,7 @@ html.sc{height:auto;overflow-x:hidden;overflow-y:auto;touch-action:pan-y}
 html.sc body{position:fixed;inset:0;height:auto}
 html.sc::after{content:'';display:block;height:calc(100lvh + 300px)}
 html.sc body:not(.run){touch-action:pan-y}
+html.sc.bars body{touch-action:pan-y}
 canvas{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud,#top,#end,#load{position:fixed;inset:0;pointer-events:none}
 #hud{opacity:0;transition:opacity .3s;font-variant-numeric:tabular-nums;text-shadow:0 1px 8px rgba(0,0,0,.45)}
