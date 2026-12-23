@@ -30,7 +30,7 @@ export const def = {
     { to: 1740, blend: [ZZ.t2 + 22, ZZ.t2e - 26], dust: [.62, .40, .26], da: .34, rate: 22, bob: 1, snd: 1, amb: .12,
       look: { top: C(.07, .2, .48), mid: C(.3, .48, .72), hor: C(.72, .8, .86), fog: C(.52, .57, .6), fd: .00026, fh: .0014, hs: C(.66, .78, .95), hg: C(.55, .34, .22), hi: 1.15, sun: C(1, .83, .62), si: 3.0, dir: v(.55, .7, .25), cloud: .75, star: 0, ex: .74, env: .7 } },
     { night: 1, dust: [.5, .16, .05], da: .12, rate: 22, bob: 1.15, snd: 2,
-      look: { top: C(.002, .005, .02), mid: C(.007, .014, .048), hor: C(.034, .046, .098), fog: C(.017, .024, .05), fd: .0010, hs: C(.13, .19, .36), hg: C(.24, .14, .07), hi: .75, sun: C(.45, .6, 1), si: .5, dir: v(.35, .62, .7), cloud: .45, star: 1, ex: 1.12, env: 1 } }],
+      look: { top: C(.0042, .0062, .0122), mid: C(.0112, .0148, .0268), hor: C(.047, .05, .068), fog: C(.021, .0255, .040), fd: .0010, hs: C(.15, .185, .27), hg: C(.22, .15, .09), hi: .75, sun: C(.62, .72, 1), si: .55, dir: v(.35, .62, .7), cloud: .45, star: 1, ex: 1.12, env: 1 } }],
   tunnels: [[ZZ.t1, ZZ.t1e], [ZZ.t2, ZZ.t2e]],
   dark: s => ss(ZZ.crack - 2, ZZ.crack + 10, s) * (1 - ss(ZZ.cracke - 8, ZZ.cracke + 3, s)) * .75,
   dn: s => ss(ZZ.t1e, ZZ.t1e + 50, s) * (1 - ss(ZZ.t2 - 50, ZZ.t2, s)),
@@ -56,9 +56,15 @@ async function snowHill(k, g, rr, R) {
   const snow = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 4.4, 1 / 4.4), bump: .5, rough: .78, env: .5, spark: 1.4 }), us = [];
   for (const a of [0, 2, 4, 5.5, 7, 8.2, 9.2, 10.3, 12, 15, 20, 27, 36, 48, 64, 84, 110, 145]) { us.push(a); if (a) us.unshift(-a); }
   const prof = (s, u) => { const a = Math.max(0, Math.abs(u) - 8.4); let y = ground(s, u) - K.rampAt(s, u); if (a > 0) y += .95 * ss(0, 2.2, a) * (1 + .5 * ns(s * .2, u)) - Math.max(0, a - 2) * .06 + fbm(s * .03, u * .035 + 4, 4) * 15 * ss(2, 40, a) + (u < 0 ? 9 * ss(4, 34, a) : -5 * ss(6, 40, a)) - Math.pow(Math.max(a - 30, 0), 1.3) * .2; return y; };
-  ribbon(g, snow, 0, Z.t1 + 6, 1.6, us.length, (s, j) => { const u = us[j], e = Math.abs(u) > 8.4 ? 1 : .93, w = Math.abs(u) <= 8.4 && s > 24 ? ss(1.7, .2, Math.abs(s % 14 - 7)) * .8 : 0; return [u, prof(s, u), mix(.86 * e, .16, w), mix(.885 * e, .42, w), mix(.93 * e, .88, w)]; });
+  ribbon(g, snow, 0, Z.t1 + 6, 1.6, us.length, (s, j) => { const u = us[j], e = Math.abs(u) > 8.4 ? 1 : .93; return [u, prof(s, u), .86 * e, .885 * e, .93 * e]; });
+  { // 물감 줄: 코스 양 끝과 가로로 뿌린 푸른 선. 가장자리는 눈에 번지고 군데군데 바랬다. 눈밭 그물눈 위에 꼭 맞춰 얹는다
+    const c = document.createElement('canvas'), W = 512, H = 32; c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = (j - 15.5) / 15.5, a = Math.exp(-d * d * 4.5) * clamp(.8 + .5 * fbm(i * .03, 3, 3) + .22 * ns(i * .4, j * .35), 0, 1) * ss(1, .6, Math.abs(d)); im.data.set([74, 128, 186, a * 165], (j * W + i) * 4); } x.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = k.an; const p = new Pile(), at = (s, u) => pos(s, u).setY(prof(s, u) + .012), W1 = [1, 1, 1], ramp = s => K.RAMPS.some(r => s > r.s - r.len - 1 && s < r.s + 1);
+    for (let i = 15; i * 1.6 < Z.t1 - 6; i++) { const s = i * 1.6; for (const u of [-8.2, 8.2]) p.quad(at(s, u - .2), at(s, u + .2), at(s + 1.6, u + .2), at(s + 1.6, u - .2), W1, [s / 6, 0, s / 6, 1, (s + 1.6) / 6, 1, (s + 1.6) / 6, 0]); if (i % 15 === 0 && !ramp(s)) for (let j = 0; j < us.length - 1; j++) { const a = us[j], b = us[j + 1]; if (a < -8.3 || b > 8.3) continue; p.quad(at(s, a), at(s, b), at(s + .5, b), at(s + .5, a), W1, [a / 6 + i, 0, b / 6 + i, 0, b / 6 + i, 1, a / 6 + i, 1]); } }
+    add(g, p.geo(), new THREE.MeshStandardMaterial({ map: t, transparent: true, depthWrite: false, roughness: .9, envMapIntensity: .5, vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  }
   for (const r of K.RAMPS) { // 점프대
-    const m = 12, dye = [.12, .38, .85], bright = [.9, .915, .95];
+    const m = 12, dye = [.2, .4, .74], bright = [.9, .915, .95];
     ribbon(g, snow, r.s - r.len, r.s, 1, m, (s, j) => { const q = j / (m - 1) * 2 - 1, u = r.u + q * r.w, c = s > r.s - 1.2 || Math.abs(q) > .9 ? dye : bright; return [u * .998, ground(s, u * .996) + .02, ...c]; }, { cast: 1 });
     for (const sd of [-1, 1]) ribbon(g, snow, r.s - r.len, r.s, 1, 5, (s, j) => { const t = K.rampAt(s, r.u); return [r.u + sd * (r.w + (4 - j) / 4 * .5), ground(s, r.u + r.w * sd * 1.3) - .2 + (t + .22) * j / 4, .88, .91, .97, j * 1.4 * t / 5, s]; }, { cast: 1, flip: sd > 0 });
     const p = new Pile(), y0 = ground(r.s + .1, 0) - .3, y1 = ground(r.s, 0) + .02, q = (u, y) => pos(r.s, u).setY(y); for (let i = 0; i < 6; i++) { const a = r.u - r.w + i / 3 * r.w, b = a + r.w / 3; p.quad(q(b, y0), q(a, y0), q(a, y1), q(b, y1), [.8, .85, .95], [0, 0, 1, 0, 1, 2, 0, 2]); } add(g, p.geo(), snow, { cast: 1 });
@@ -97,7 +103,7 @@ async function cliff(k, g, rr, R) {
   const edge = s => right(s) + .75 + ns(s * .31, 3) * .28 + ns(s * 1.3, 9) * .12;
   const bed = tri({ c: T.sand_c, n: T.sand_n, k: .3, bump: 1.5, hue: .9 }), face = (s, j) => {
     if (j < A) { const h = 100 * Math.pow((A - 1 - j) / (A - 1), 1.75), l = left(s); return [l - wall(s, h), ground(s, l - .3) + h * (1 + .5 * ss(10, 90, h) * fbm(s * .028, 7, 4)) - (h < .1 ? .1 : 0), ...red(s, h)]; }
-    if (j < A + B) { const t = (j - A + .5) / B, u = mix(left(s) - .3, edge(s), t), q = (1 - .9 * dark(s)) * (1 - .5 * fallK(s)) * (1 + .18 * Math.exp(-(((u + .1) / 1.1) ** 2))), n = fbm(s * .3, u * .6, 2) * .22; return [u, ground(s, u) - (t > .96 ? .12 : 0), (1.36 + n) * q, (1.34 + n) * q, (1.42 + n) * q]; }
+    if (j < A + B) { const t = (j - A + .5) / B, u = mix(left(s) - .3, edge(s), t), q = (1 - .9 * dark(s)) * (1 - .5 * fallK(s)) * (1 + .18 * Math.exp(-(((u + .1) / 1.1) ** 2))), n = fbm(s * .3, u * .6, 2) * .22; return [u, ground(s, u) - (t > .96 ? .12 : 0) - .16 * (ss(Z.t1e, Z.t1e - 2, s) + ss(Z.t2 - 2.5, Z.t2 - .5, s)), (1.36 + n) * q, (1.34 + n) * q, (1.42 + n) * q]; }
     const t = (j - A - B + 1) / D, h = -175 * Math.pow(t, 1.9), o = 1.2 * ss(0, -3, h) + fbm(s * .05 + 9, h * .04, 4) * Math.min(14, -h * .28) + Math.abs(ns(h * .22, s * .02)) * Math.min(3, -h * .2) - h * .13; return [edge(s) + Math.max(.04, o), base(s) + h - .25, ...red(s, 30 - h)];
   };
   const seam = (s, r) => [r[0], r[1], ...red(s, 1)]; // 벽과 바닥이 만나는 줄은 벽 색으로

@@ -1,7 +1,7 @@
 // 화산: 해 질 녘 역광. 검은 화산재 급경사 → 좁은 능선 → 헤어핀 → 바위 다리 → 점프 능선 → 아래 비탈 → 결승
 import * as THREE from 'three';
 import * as K from '../../track.js';
-import { v, fogU } from '../../kit.js';
+import { v, fogU, gorge } from '../../kit.js';
 import { sunAt } from '../../look.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -9,8 +9,8 @@ const ZZ = { b0: 1245, b1: 1330 }, VY = -760; // 바위 다리, 골짜기 바닥
 const OPEN = [[430, 890], [925, 1895], [1990, 2340]]; // 오른쪽 낭떠러지
 const RIDGE = [[430, 890, 1], [1235, 1340, 1], [1345, 1895, .7]]; // 왼쪽도 낮게 꺼진 능선
 const win = (L, s, e = 7) => { let k = 0; for (const [a, b, w = 1] of L) k = Math.max(k, w * ss(a - e, a + e, s) * (1 - ss(b - e, b + e, s))); return k; };
-const oR = s => win(OPEN, s), lwk = s => win(RIDGE, s, 55), oF = s => win(OPEN, s, 45);
-const Gd = s => 130 * ss(ZZ.b0 + 1, ZZ.b0 + 15, s) * (1 - ss(ZZ.b1 - 15, ZZ.b1 - 1, s)); // 다리 밑 골
+const oR = s => win(OPEN, s), lwk = s => win(RIDGE, s, 55);
+const Gd = (s, A = 0) => { const x = s + ns(A * .045, 2.5) * 11 * ss(4, 30, A) + ns(A * .011, 7) * 34 * ss(20, 140, A), w = 14 + Math.min(A * .2, 40), g = Math.min(A * .16, 34); return 130 * ss(ZZ.b0 + 1 - g, ZZ.b0 + 1 - g + w, x) * (1 - ss(ZZ.b1 - 1 + g - w, ZZ.b1 - 1 + g, x)); }; // 다리 밑 골
 const GREY = [1.12, 1, .74, .85]; // 바위 사진의 풀빛을 뺀다
 export const def = {
   id: 'volcano', L: 2620, finish: 2500, sun: sunAt(100, 25), Z: ZZ,
@@ -28,7 +28,7 @@ export const def = {
   open: s => OPEN.some(([a, b]) => s > a + 3 && s < b - 3),
   parts: [
     { dust: [.3, .27, .26], da: .36, rate: 40, bob: .95, snd: 4,
-      look: { top: C(.05, .075, .2), mid: C(.3, .26, .34), hor: C(1.05, .56, .32), fog: C(.42, .34, .32), fd: .00023, fh: .0011, glow: .9, hs: C(.56, .57, .76), hg: C(.28, .2, .17), hi: 1.5, sun: C(1, .66, .42), si: 5.6, cloud: .5, star: 0, ex: 1.05, env: .8 } }],
+      look: { top: C(.05, .075, .2), mid: C(.3, .26, .34), hor: C(1.05, .56, .32), fog: C(.42, .34, .32), fd: .00023, fh: .0011, glow: .9, hs: C(.63, .57, .66), hg: C(.31, .21, .17), hi: 1.5, sun: C(1, .66, .42), si: 5.6, cloud: .5, star: 0, ex: 1.05, env: .8 } }],
   tunnels: [],
   dn: s => oR(s) * .9,
   warm: [20, 300, 700, 1100, 1290, 1640, 2000, 2300, 2490],
@@ -36,7 +36,7 @@ export const def = {
 
 export async function build(k, scene, tick) {
   await k.need('crag_c crag_n'); 
-  const { T, add, tri, flat, ribbon, Pile, people, boulders, verge, card, bill } = k;
+  const { T, add, tri, flat, ribbon, big, Pile, people, boulders, verge, card, bill } = k;
   const G = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); scene.add(g); return g; }); // 3: 늘 보임
   const R = K.rnd(913), rr = (a, b) => a + (b - a) * R(), L = def.L, F = def.finish;
   const one2 = (g, geo, mat, l, o) => { if (!l.length) return; const m = k.inst(g, geo, mat, l.length, (d, i) => { const e = l[i]; d.position.copy(e.p); d.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0); d.scale.set(e.k, e.sy || e.k, e.k); return e.c; }, o); m.frustumCulled = true; m.computeBoundingSphere(); };
@@ -46,7 +46,7 @@ export async function build(k, scene, tick) {
   // 왼쪽: 화산재 비탈(위로 솟음) 또는 능선(아래로 꺼짐)
   const ledge = (s, A) => 3.2 * ss(-.02, .045, fbm(s * .012 + 3, A * .035 + 1, 3)) * ss(3, 10, A) + 7 * ss(.08, .13, fbm(s * .008 + 9, A * .016, 3)) * ss(14, 30, A); // 비탈에 드러난 바위 턱
   const leftY = (s, A) => {
-    const g0 = ground(s, left(s) - .7), w = lwk(s);
+    const g0 = ground(s, left(s) - .7), w = gorge(RIDGE, s, A, 55);
     const yW = Math.max(VY + 10, g0 + 1.2 * ss(0, 2.2, A) + 16 * ss(2, 45, A) * (1 + .6 * fbm(s * .008, 2.2, 2)) + fbm(s * .006, A * .007 + 3, 4) * 34 * ss(20, 160, A) + fbm(s * .02, A * .02 + 8, 3) * 6 * ss(4, 40, A) + ledge(s, A) - Math.max(0, A - 70) * .45);
     const yR = Math.max(VY + 20, g0 - .3 * ss(0, 1.2, A) - Math.max(0, A - 1) * .62 + fbm(s * .02, A * .02 + 7, 3) * 12 * ss(4, 60, A));
     return mix(yW, yR, w);
@@ -59,28 +59,19 @@ export async function build(k, scene, tick) {
   const pathM = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 2.9, 1 / 2.9), bump: 1.6 }), archM = tri({ c: T.crag_c, n: T.crag_n, k: .13, bump: 1.6, hue: .7, mono: GREY, side: THREE.DoubleSide }), boulder = tri({ c: T.crag_c, n: T.crag_n, k: .34, bump: 1.4, hue: .7, mono: GREY });
   const er = s => right(s) + .7 + (ns(s * .45, 3) * .3 + ns(s * 1.6, 8) * .14) * oR(s), rag = (s, e) => .55 * (ns(s * .5, e * 9) * .5 + .5), brg = s => Gd(s) > .01; // 길 끝은 들쭉날쭉하다
   const NL = 16, NM = 9, NR = 22, AL = t => .8 + 330 * t * t + ss(.85, 1, t) * 350, AR = t => 300 * t * t + ss(.85, 1, t) * 250;
-  const on = (s, sd, a) => { const N = sd < 0 ? NL : NR, f = sd < 0 ? leftY : rightY, at = j => far(s, sd, (sd < 0 ? AL : AR)(j / (N - 1))); let j = 0; while (j < N - 2 && at(j + 1) < a) j++; const p = at(j), q = at(j + 1); return mix(f(s, p), f(s, q), clamp((a - p) / (q - p), 0, 1)); }; // 그물눈 위의 높이
-  const sideL = (s, j) => { if (j === NL) { const l = left(s) - .7 + rag(s, 1); return [l, ground(s, l) - .12, 1, 1, 1]; } const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, .8 + 330 * t * t + ss(.85, 1, t) * 350), l = left(s); let y = mix(leftY(s, A), VY + 6, ss(.85, 1, t)); const gd = Gd(s); if (gd > .01) y = Math.min(y, base(s) - gd - fbm(s * .1, A * .1, 2) * 3 * ss(0, 20, gd)); const e = 1 - .25 * ss(20, 200, A); return [l - .7 - A, y, ...tone(s, A, e * (1 - .25 * ss(5, 60, base(s) - y)))]; };
+  let hL, hR; const on = (s, sd, a) => sd < 0 ? hL[s < ZZ.b0 ? 0 : s < ZZ.b1 ? 1 : 2](s, left(s) - .7 - a) : hR(s, right(s) + .7 + a), steep = (s, e, a) => Math.abs(on(s, e, a + 1.5) - on(s, e, Math.max(0, a - 1.5))) > 3; // 그물눈 위의 높이, 나무와 돌이 설 수 없는 벼랑
+  const sideL = (s, j) => { if (j === NL) { const l = left(s) - .7 + rag(s, 1); return [l, ground(s, l) - .12, 1, 1, 1]; } const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, .8 + 330 * t * t + ss(.85, 1, t) * 350), l = left(s); let y = mix(leftY(s, A), VY + 6, ss(.85, 1, t)); const gd = Gd(s, A); if (gd > .01) y = Math.min(y, base(s) - gd - fbm(s * .1, A * .1, 2) * 3 * ss(0, 20, gd)); const e = 1 - .25 * ss(20, 200, A); return [l - .7 - A, y, ...tone(s, A, e * (1 - .25 * ss(5, 60, base(s) - y)))]; };
   const road = (s, j) => { const q = j / (NM - 1), b = brg(s), u = mix(left(s) - (b ? .7 : .9), b ? right(s) + .7 : oR(s) > .02 ? er(s) : right(s) + .9, q), m = Math.abs(q - .5) * 2; return [u, ground(s, u) - (m > .95 && !b && (j === 0 || oR(s) < .5) ? .1 : 0), ...track(s, u, 1 - m * m * .1)]; };
   const sideR = (s, j) => {
-    const t = j / (NR - 1), o = mix(oR(s), oF(s), ss(.02, .35, t)), r = er(s) - .7 - rag(s, 2) * (1 - oR(s)) * (brg(s) ? 0 : 1), g0 = ground(s, r + .7) - .12 * (1 - oR(s)) * (brg(s) ? 0 : 1), Dc = Math.max(40, base(s) - VY);
+    const t = j / (NR - 1), Ab = 300 * t * t + ss(.85, 1, t) * 250, o = mix(oR(s), gorge(OPEN, s, Ab), ss(.02, .35, t)), r = er(s) - .7 - rag(s, 2) * (1 - oR(s)) * (brg(s) ? 0 : 1), g0 = ground(s, r + .7) - .12 * (1 - oR(s)) * (brg(s) ? 0 : 1), Dc = Math.max(40, base(s) - VY);
     const h = -Dc * Math.pow(t, 1.45), Ac = -h * .2 + (j ? fbm(s * .05 + 9, h * .03, 4) * Math.min(16, -h * .25) + Math.abs(ns(h * .2, s * .02)) * Math.min(3, -h * .2) : 0) + ss(.8, 1, t) * 420, yc = g0 + h - (j ? .1 : 0);
-    const Ab = 300 * t * t + ss(.85, 1, t) * 250, yb = mix(rightY(s, Ab), VY + 3, ss(.85, 1, t));
-    let A = mix(Ab, Ac, o), y = mix(yb, yc, o); const gd = Gd(s); if (j && gd > .01) y = Math.min(y, base(s) - gd);
+    const yb = mix(rightY(s, Ab), VY + 3, ss(.85, 1, t));
+    let A = mix(Ab, Ac, o), y = mix(yb, yc, o); const gd = Gd(s, A); if (j && gd > .01) y = Math.min(y, base(s) - gd - fbm(s * .1 + 3, A * .1, 2) * 4 * ss(0, 20, gd));
     return [r + .7 + far(s, 1, A), y, ...tone(s, A, 1 - .25 * o * ss(0, 200, -h))];
   };
   const B0 = ZZ.b0, B1 = ZZ.b1;
-  // 큰 땅은 240m씩 묶어 그리기 횟수를 줄인다 (kit의 ribbon과 같은 방식)
-  const big = (g, mat, s0, s1, ds, M, f, len = 240) => {
-    const n = Math.ceil((s1 - s0) / ds) + 1, P = new Float32Array(n * M * 3), Cc = new Float32Array(n * M * 3), p = v(0, 0, 0);
-    for (let i = 0; i < n; i++) { const s = Math.min(s1, s0 + i * ds); for (let j = 0; j < M; j++) { const r = f(s, j), q = i * M + j; pos(s, r[0], 0, p); P.set([p.x, r[1], p.z], q * 3); Cc.set([r[2], r[3], r[4]], q * 3); } }
-    const idx = (a, b) => { const x = []; for (let i = a; i < b; i++) for (let j = 0; j < M - 1; j++) { const q = i * M + j; x.push(q, q + 1, q + M, q + 1, q + M + 1, q + M); } return x; };
-    const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(P, 3)); w.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); w.setIndex(idx(0, n - 1)); w.computeVertexNormals();
-    const step = Math.round(len / ds); for (let a = 0; a < n - 1; a += step) { const b = Math.min(n - 1, a + step), q = new THREE.BufferGeometry(), bx = new THREE.Box3(); for (const k in w.attributes) q.setAttribute(k, w.attributes[k]); q.setIndex(idx(a, b)); for (let i = a * M; i < (b + 1) * M; i++) bx.expandByPoint(p.fromArray(P, i * 3)); q.boundingBox = bx; q.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); add(g, q, mat); }
-  };
-  for (const [a, b] of [[0, B0], [B1, L]]) big(G[3], landM, a, b, 1.5, NL + 1, sideL);
-  big(G[3], landM, B0, B1, 1.5, NL, sideL); ribbon(G[3], pathM, 0, L, 1.5, NM, road);
-  big(G[3], landM, 0, L, 2, NR, sideR); tick();
+  hL = [[0, B0, 1], [B0, B1, 0], [B1, L, 1]].map(([a, b, e]) => big(G[3], landM, a, b, 1.5, NL + e, sideL)); ribbon(G[3], pathM, 0, L, 1.5, NM, road);
+  hR = big(G[3], landM, 0, L, 2, NR, sideR); tick();
   // 바위 다리 밑: 가운데가 얇은 자연 아치
   ribbon(G[1], archM, B0, B1, 1, 17, (s, j) => { const t = (s - B0) / (B1 - B0), Tb = Math.min(Gd(s) + 2, 4.5 + 90 * Math.pow(Math.abs(2 * t - 1), 5)) + fbm(s * .2, j * .5, 2) * 1.2, a = Math.PI * j / 16, l = left(s) - .7, r = right(s) + .7, c = (l + r) / 2, w = (r - l) / 2, u = c - Math.cos(a) * w * (1 + .3 * Math.sin(a) + .16 * ns(s * .5, j * .7) * Math.sin(a)), y = ground(s, u) - Tb * Math.pow(Math.sin(a), .6); return [u, y, ...k.shade(ROCK, .85 + .3 * fbm(s * .1, y * .15, 2))]; });
   // 점프대: 검은 재를 다져 쌓은 둔덕
@@ -93,7 +84,7 @@ export async function build(k, scene, tick) {
   // 문: 출발과 결승
   const sign = { txt: 'NAERIMAK 화산', bg: '#7a2408' }; if (!def.cont) k.gate(G[0], 16, 9.3, 9.3, sign); if (!def.mid) k.gate(G[2], F, 5.6, 5.6, { ...sign, txt: '결승' }); // 이어 붙인 맵: 앞 맵은 결승 문, 뒤 맵은 출발 문을 뺀다
   // 관중: 출발과 결승 둑
-  const crowd = []; const fan = (s0, s1, n, U0) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(U0, U0 + 5), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = e < 0 ? leftY(s, A) : rightY(s, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
+  const crowd = []; const fan = (s0, s1, n, U0) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(U0, U0 + 5), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = on(s, e, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
   if (!def.cont) fan(4, 40, 46, 1.2); const cG0 = crowd.splice(0); fan(F - 60, F + 30, 90, 1.2);
   people(G[0], cG0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
   // 낭떠러지 쪽 말뚝
@@ -106,7 +97,7 @@ export async function build(k, scene, tick) {
     const s = rr(8, F + 60), e = R(); let u, y, q;
     if (e < .45) { q = rr(.2, .7); u = left(s) - rr(.5, 1.5); y = on(s, -1, Math.max(.8, left(s) - .7 - u)); }
     else if (e < .65) { if (oR(s) > .2) continue; q = rr(.2, .6); u = right(s) + rr(.5, 1.6); y = on(s, 1, Math.max(0, u - right(s) - .7)); }
-    else { if (lwk(s) > .3) continue; const A = rr(4, 70); q = rr(.6, 3.2) * (1 + A / 60); const Af = far(s, -1, A); u = left(s) - .7 - Af; y = on(s, -1, Af); }
+    else { if (lwk(s) > .3) continue; const A = rr(4, 70); q = rr(.6, 3.2) * (1 + A / 60); const Af = far(s, -1, A); if (steep(s, -1, Af)) continue; u = left(s) - .7 - Af; y = on(s, -1, Af); }
     if (s > B0 - 4 && s < B1 + 4) continue;
     st[grp(s)].push({ s, p: pos(s, u).setY(y + q * .06), k: q * (e < .65 ? .7 : 1), c: k.shade(ROCK, rr(.75, 1.15)) });
   }
@@ -115,7 +106,7 @@ export async function build(k, scene, tick) {
   tick();
   await farLand(k, G[3]); tick();
   // 김: 왼쪽 비탈 틈에서 피어오르는 연기
-  const wisp = []; for (const s of [150, 520, 980, 1560, 2120]) { const A = rr(8, 20), p0 = pos(s, left(s) - .7 - A).setY(leftY(s, A)); for (let i = 0; i < 7; i++) wisp.push([p0.clone().add(v(rr(-1, 1) * i * .4, i * 2.2 + 1, rr(-1, 1) * i * .4)), 2.5 + i * 1.2, .2 - i * .02]); }
+  const wisp = []; for (const s of [150, 520, 980, 1560, 2120]) { const A = rr(8, 20), p0 = pos(s, left(s) - .7 - A).setY(on(s, -1, A)); for (let i = 0; i < 7; i++) wisp.push([p0.clone().add(v(rr(-1, 1) * i * .4, i * 2.2 + 1, rr(-1, 1) * i * .4)), 2.5 + i * 1.2, .2 - i * .02]); }
   bill(G[3], wisp, 0, [.4, .37, .36]);
   return { vis: [[G[0], -1e9, 1120], [G[1], 520, 2000], [G[2], 1300, 1e9], [G[3], -1e9, 1e9]] };
 }

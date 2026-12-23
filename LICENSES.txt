@@ -1,10 +1,20 @@
 내리막 재료 출처
 
 사람 모델: Microsoft Rocketbox Avatar Library (MIT, 전문은 LICENSE-ROCKETBOX.txt)
-나뭇잎·덤불 사진 재질: 이전에 만든 우리동네·손발박자에서 가져옴 (원 출처 Poly Haven, ambientCG / CC0)
+서킷의 나뭇잎·덤불 사진 재질: 이전에 만든 우리동네·손발박자에서 가져옴 (원 출처 Poly Haven, ambientCG / CC0)
 부딪히는 소리: 우리동네에서 가져옴 (원 출처 OpenGameArt / CC0)
 관중 함성: 실제 녹음 (Freesound / CC0)
-눈·바위·돌바닥·폭포·산 재질, 자전거, 길, 도시: 새로 만듦
+자전거 게임의 바닥·바위·벽 재질: Poly Haven (CC0)의 사진 재질을 색과 크기만 고쳐 씀
+  rock_face_03, marble_cliff_05, cliff_side, brown_mud_leaves_01, aerial_rocks_02, aerial_rocks_04, aerial_beach_01, aerial_grass_rock,
+  rocky_terrain_02, rocky_trail_02, snow_02, cobblestone_floor_08, cobblestone_color, painted_plaster_wall, plastered_wall,
+  castle_wall_slates, grey_roof_tiles_02, old_planks_02, bark_brown_02, asphalt_04, brown_leather
+  돌담(wall)은 아래 서킷의 돌담 무늬와 같은 그림
+자전거 게임의 풀·덤불·숲 그림판: Poly Haven (CC0)의 식물 모델을 게임용 그림으로 찍어 씀
+  shrub_02, shrub_03, shrub_04, fern_02, nettle_plant, weed_plant_02, wild_rooibos_bush, othonna_cerarioides, searsia_lucida, didelta_spinosa,
+  grass_medium_01, grass_medium_02, grass_bermuda_01, periwinkle_plant, dandelion_01, flower_gazania
+담쟁이 그림판: ambientCG LeafSet017, LeafSet029 (CC0)
+달리는 선수의 몸과 옷(rider.bin): 새로 빚음. 뼈대와 관절 무게는 위 사람 모델에서 가져옴
+폭포·산 재질, 자전거, 길, 도시: 새로 만듦
 피오르 찻길 아스팔트 결: Poly Haven asphalt_02 (CC0), 손발박자에서 가져옴
 흙 경기장 흙바닥과 바퀴 자국 무늬: Poly Haven dirt_floor, muddy_tracks, moon_track_01 (CC0). 하늘: Poly Haven Kloofendal 48d (CC0)
 서킷의 하늘·아스팔트·잔디·기와·돌담 무늬와 나무: Poly Haven (CC0)

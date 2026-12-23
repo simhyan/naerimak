@@ -99,13 +99,13 @@ export function makeShade(depth) {
   const m = new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { z: { value: depth }, px: { value: new THREE.Vector2(1e-3, 1e-3) }, tn: { value: new THREE.Vector2(1, 1) }, sv: { value: new V3(0, 1, 0) }, nA: { value: 8 }, nS: { value: 8 } }, vertexShader: FLAT,
     fragmentShader: `uniform highp sampler2D z;uniform vec2 px,tn;uniform vec3 sv;uniform float nA,nS;varying vec2 u;
 float lz(vec2 q){return 1400./(7000.1-(texture2D(z,q).r*2.-1.)*6999.9);}
-vec3 vp(vec2 q){float Z=lz(q);return vec3((q*2.-1.)*tn*Z,-Z);}
-void main(){vec3 P=vp(u);float Z=-P.z;if(Z>95.){gl_FragColor=vec4(1.,0.,Z,1.);return;}
-vec3 a=vp(u+vec2(px.x,0.))-P,b=P-vp(u-vec2(px.x,0.)),c=vp(u+vec2(0.,px.y))-P,d=P-vp(u-vec2(0.,px.y));
+vec3 vp(vec2 q){q=(floor(q/px)+.5)*px;float Z=lz(q);return vec3((q*2.-1.)*tn*Z,-Z);}
+void main(){vec2 U=u-.25*px;vec3 P=vp(U);float Z=-P.z;if(Z>95.){gl_FragColor=vec4(1.,0.,Z,1.);return;}
+vec3 a=vp(U+vec2(px.x,0.))-P,b=P-vp(U-vec2(px.x,0.)),c=vp(U+vec2(0.,px.y))-P,d=P-vp(U-vec2(0.,px.y));
 vec3 N=normalize(cross(abs(a.z)<abs(b.z)?a:b,abs(c.z)<abs(d.z)?c:d));
 float j=fract(52.9829189*fract(dot(floor(gl_FragCoord.xy),vec2(.06711056,.00583715)))),as=tn.x/tn.y;
 float rp=min((.6+.03*Z)/(Z*tn.y*2.),.14),R=rp*Z*tn.y*2.,oc=0.,R2=R*R;
-for(int i=0;i<12;i++){float k=float(i);if(k>=nA)break;float t=k*2.39996+j*6.283,r=rp*sqrt((k+j*.8+.12)/nA);vec3 Q=vp(u+vec2(cos(t)/as,sin(t))*r)-P;float vv=dot(Q,Q),f=max(1.-vv/R2,0.);oc+=f*max(dot(Q,N)/sqrt(vv+1e-6)-.06-.002*Z,0.);}
+for(int i=0;i<12;i++){float k=float(i);if(k>=nA)break;float t=k*2.39996+j*6.283,r=rp*sqrt((k+j*.8+.12)/nA);vec3 Q=vp(U+vec2(cos(t)/as,sin(t))*r)-P;float vv=dot(Q,Q),f=max(1.-vv/R2,0.);oc+=f*max(dot(Q,N)/sqrt(vv+1e-6)-.06-.002*Z,0.);}
 float ao=clamp(1.-oc*2.3/max(nA,1.),0.,1.);
 float cs=0.;if(nS>0.&&Z<60.&&dot(N,sv)>.02){float L=.2+.035*Z,th=.1+.03*Z;vec3 o=P+N*(.005+.0022*Z);
 for(int i=0;i<10;i++){float k=float(i);if(k>=nS)break;float t=(k+j+.2)/nS;vec3 S=o+sv*L*t*t*1.4;vec2 q=S.xy/(-S.z*tn)*.5+.5;if(q.x<0.||q.x>1.||q.y<0.||q.y>1.||S.z>-.12)break;float e=-S.z-lz(q);if(e>.003+.0012*Z&&e<th){cs=1.-t*.5;break;}}cs*=1.-smoothstep(40.,60.,Z);}
@@ -127,7 +127,7 @@ export const FILM = `
 vec3 film(vec3 c,float sat){
 c=mat3(.5448,.1404,.0888,.3738,.7541,.1789,.0814,.1054,.7323)*max(c,0.);c=clamp((log2(max(c,1e-9))+12.47393)/16.5,0.,1.);
 vec3 x=c*c,y=x*x;c=pow(max(15.5*y*x-40.14*y*c+31.96*y-6.868*x*c+.4298*x+.1191*c-.00232,0.),vec3(1.26));
-float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*sat;c+=mix(vec3(-.004,.001,.008),vec3(.006,.002,-.006),smoothstep(.12,.7,l));
+float l=dot(c,vec3(.2126,.7152,.0722));c=l+(c-l)*sat;c+=mix(vec3(-.004,.001,.008),vec3(.006,.002,-.006),smoothstep(.12,.7,l))*smoothstep(.0,.2,l);
 c=mat3(1.1271,-.1413,-.1413,-.1106,1.1578,-.1106,-.0165,-.0165,1.2519)*c;c=pow(max(c,0.),vec3(2.2));
 return clamp(mat3(1.6605,-.1246,-.0182,-.5877,1.1329,-.1006,-.0729,-.0083,1.1187)*c,0.,1.);}
 `;

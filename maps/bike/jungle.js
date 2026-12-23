@@ -88,7 +88,7 @@ export async function build(k, scene, tick) {
   const mud = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 3, 1 / 3), bump: 1.15, wet: 1, env: .3 });
   const bark = tri({ c: T.bark_c, n: T.bark_n, k: .62, bump: 1.5, hue: .9, cap: [.06, .08, .022, .78, .3] }), logM = flat({ c: T.bark_c, n: T.bark_n, rep: new THREE.Vector2(1 / 1.3, 1 / 1.3), bump: 1.7 });
   const mossy = (b, w) => (i, a, ny) => { const m = ss(.35, .95, ny + ns(i * .9 + w, a * 1.3) * .6 + ns(i * 2.7, a * 2.6 + w) * .35), q = .82 + .36 * hash(i, a, w); return [0, 1, 2].map(j => mix(b[j], [.44, .62, .24][j], m) * q * (ny < -.3 ? .6 : 1)); };
-  const stoneW = tri({ c: T.lime_c, n: T.lime_n, k: .085, bump: 1.5, hue: .9, side: THREE.DoubleSide, cap: [.09, .12, .035, .62] }), stoneM = tri({ c: T.rock_c, n: T.rock_n, k: .36, bump: 1.3, hue: .8, cap: [.075, .1, .028, .5] });
+  const stoneW = tri({ c: T.lime_c, n: T.lime_n, k: .085, bump: 1.5, hue: .9, side: THREE.DoubleSide, cap: [.075, .092, .03, .66] }), stoneM = tri({ c: T.rock_c, n: T.rock_n, k: .36, bump: 1.3, hue: .8, cap: [.075, .1, .028, .5] });
   const plank = flat({ c: T.plank_c, n: T.plank_n, rep: new THREE.Vector2(1 / 2.4, 1 / 2.4), bump: 1.4 });
   tick();
 
@@ -152,6 +152,8 @@ export async function build(k, scene, tick) {
   }
   // 뒤쪽 숲: 둑 위로 빽빽하게 이어지는 나무들
   for (let s = 0; s < LL; s += 1.5) for (const e of [-1, 1]) { const d = rr(7, 62), S = s + rr(0, 1.5), u = e < 0 ? left(S) - d : right(S) + d; if (noTree(S, u) || fin(S) > .3 && d < 16) continue; back.push({ s: S, p: pos(S, u).setY(TY(S, u) - .4), h: rr(8, 21), row: R() < .6 ? 0 : 1, c: shade(pick([[1.15, 1.35, .9], [.95, 1.25, .85], [1.4, 1.4, .8]]), rr(.75, 1.15)) }); }
+  // 다리 밑 골짜기: 비탈을 덮은 나무들. 우듬지는 늘 길보다 낮다
+  for (const [c, h] of BR) for (let i = 0; i < 260; i++) { const s = c + rr(-h - 12, h + 12), e = R() < .5 ? -1 : 1, a = rr(2.5, 60), u = e < 0 ? left(s) - a : right(s) + a, y = TY(s, u), H = rr(6, 15), top = ground(s, 0) - 1.2 + ss(8, 30, a) * 3; if (y + H > top) continue; back.push({ s, p: pos(s, u).setY(y - .5), h: H, row: 0, c: shade(pick([[1.05, 1.25, .85], [.85, 1.1, .75], [1.2, 1.25, .75]]), rr(.7, 1.1)) }); }
   // 야자와 바나나처럼 잎이 큰 것
   for (let s = 8; s < LL; s += rr(2.4, 7)) { const e = R() < .5 ? -1 : 1, d = rr(1.3, 8), u = e < 0 ? left(s) - d : right(s) + d; if (noTree(s, u) || fin(s) > .3) continue; const o = pos(s, u).setY(TY(s, u) - .1), c = shade([1, 1, 1], rr(.8, 1.2));
     if (R() < .45) { const h = rr(2.5, 9), ln = v(rr(-.8, .8), 0, rr(-.8, .8)), at = t => o.clone().add(v(ln.x * t * t, h * t, ln.z * t * t)); pile(s).bark.limb([0, .06, .3, .65, 1].map(at), 9, i => [.24, .15, .12, .105, .12][i], [1.5, 1.35, 1.1]); palms.push({ s, p: at(1), k: rr(2.2, 3.4), n: 13, w: .2, e0: 1.15, e1: 1.9, ry: rr(0, 6), c }); }

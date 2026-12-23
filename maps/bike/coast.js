@@ -7,7 +7,7 @@ const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base, slope } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const ZZ = { v1: 715, c1: 1450, d0: 1524, d1: 1846 };
 const GAPS = [[905, 925], [1118, 1135], [1336, 1351]]; // 돌담이 끊겨 떨어질 수 있는 곳
-const LOOK = (o = {}) => ({ top: C(.035, .13, .38), mid: C(.2, .4, .68), hor: C(.85, .86, .86), fog: C(.62, .7, .79), fd: .00026, fh: .0016, glow: .8, hs: C(.62, .71, .88), hg: C(.62, .53, .39), hi: 1.15, amb: .65, sun: C(1, .92, .78), si: 4.6, cloud: .25, star: 0, ex: .83, env: .75, ...o });
+const LOOK = (o = {}) => ({ top: C(.035, .13, .38), mid: C(.2, .4, .68), hor: C(.85, .86, .86), fog: C(.62, .7, .79), fd: .00026, fh: .0016, glow: .8, hs: C(.65, .71, .83), hg: C(.62, .53, .39), hi: 1.15, amb: .65, sun: C(1, .92, .78), si: 4.6, cloud: .25, star: 0, ex: .83, env: .75, ...o });
 export const def = {
   id: 'coast', L: 2120, finish: 2000, sun: sunAt(112, 50), Z: ZZ,
   turn: [[70, 0], [125, .81], [185, -.86], [250, 0], [300, -.95], [360, .81], [430, 0], [490, .86], [550, -.95], [620, 0], [680, -.68], [760, -.81], [830, .76], [895, 0], [960, -.95], [1030, .81], [1100, -.41], [1170, .81], [1240, -.95], [1310, .54], [1380, -.81], [1450, 0], [1500, -.54], [9999, 0]],
@@ -47,9 +47,9 @@ export async function build(k, scene, tick) {
   const strip = (g, mat, s0, s1, ds, M, f, o = {}) => { const t = new THREE.Group(); ribbon(t, mat, s0, s1, ds, M, f, o); const ms = t.children, q = new THREE.BufferGeometry(), a = ms[0].geometry.attributes; for (const n in a) q.setAttribute(n, a[n]); let n = 0; for (const m of ms) n += m.geometry.index.count; const I = new Uint32Array(n); n = 0; for (const m of ms) { I.set(m.geometry.index.array, n); n += m.geometry.index.count; } q.setIndex(new THREE.BufferAttribute(I, 1)); q.computeBoundingSphere(); return add(g, q, mat, o); };
   const wV = s => 1 - ss(ZZ.v1 - 25, ZZ.v1 + 25, s), wB = s => ss(ZZ.c1 - 10, ZZ.d0, s), wC = s => Math.max(0, 1 - wV(s) - wB(s));
   const Lh = (s, a) => {
-    const b = base(s), n = fbm(s * .02, a * .04 + 3, 3), V = wV(s), B = wB(s), Cc = 1 - V - B; let y = 0;
+    const b = base(s), n = fbm(s * .02, a * .04 + 3, 3), V = wV(s), B = wB(s), Cc = 1 - V - B, sl = ss(1428, 1476, s); let y = 0; // sl: 모래밭이 가까워지면 바위 턱이 비탈로 눕는다
     if (V > 0) y += V * (b + .12 + Math.max(0, a - 12) * .42 + n * 10 * ss(15, 70, a));
-    if (Cc > 0) y += Cc * (b + 2.3 * ss(.95, 1.25, a) + 1.2 * ss(1.3, 4, a) + Math.min(a, 34) * .95 + Math.max(0, a - 34) * .45 + n * 7 * ss(3, 25, a) + ns(s * .17, a * .23) * .9 * ss(1.5, 6, a));
+    if (Cc > 0) y += Cc * (b + 2.3 * ss(.95, 1.25 + 8 * sl, a) + 1.2 * ss(1.3, 4 + 9 * sl, a) + Math.min(a, 34) * .95 + Math.max(0, a - 34) * .45 + n * 7 * ss(3, 25, a) + ns(s * .17, a * .23) * .9 * ss(1.5, 6, a));
     if (B > 0) y += B * (b + .05 + ss(6, 26, a) * 2.6 + ns(s * .05, a * .08) * 1.2 * ss(8, 30, a) + Math.max(0, a - 45) * .38 + n * 5 * ss(30, 80, a));
     return y + Math.max(0, a - 140) * .2 + (a > 140 ? fbm(s * .0025 + 7, a * .0025, 4) * 160 * ss(140, 700, a) : 0);
   };
@@ -106,10 +106,11 @@ export async function build(k, scene, tick) {
   };
   const dip = (s, a) => .32 * ss(ZZ.d0, ZZ.d0 + 4, s) * (1 - ss(ZZ.d1 - 4, ZZ.d1, s)) * (1 - ss(.3, 3, a));
   two(G[0], G[5], VC, (g, a, b) => sides(g, a, b, landM), 0, 730); two(G[1], G[6], CC, (g, a, b) => sides(g, a, b, landM), 730, 1480); tick();
-  const sandSides = (g, s0, s1) => { strip(g, sand, s0, s1, 2, LA.length, (s, j) => { const a = LA[LA.length - 1 - j] - .65, y = Lh(s, a) - dip(s, a), q = 1 + fbm(s * .07, a * .1, 3) * .16; return [left(s) - a, y, q, q * .99, q * .98]; }); strip(g, sand, s0, s1, 2, RA.length, (s, j) => { const a = RA[j] - .35, y = Rh(s, a) - dip(s, a), w = ss(SEA + 1.2, SEA + .1, y), q = (1 + fbm(s * .07, a * .1 + 4, 3) * .16) * mix(1, .5, w); return [right(s) + a, y, q, q * .97, q * .94]; }); };
-  sandSides(G[2], 1480, L);
+  const lift = (s, a, q) => s > 1486 ? 0 : mix(-1.2, .08, ss(0, 1, (s - 1448 + 16 * fbm(a * .08 + q, s * .03, 3)) / 22)), eq = s => ss(1480, 1500, s);
+  const sandSides = (g, s0, s1) => { strip(g, sand, s0, s1, 2, LA.length, (s, j) => { const a = LA[LA.length - 1 - j] - .65 * eq(s), y = Lh(s, a) - dip(s, a) + lift(s, a, 3), q = 1 + fbm(s * .07, a * .1, 3) * .16; return [left(s) - a, y, q, q * .99, q * .98]; }); strip(g, sand, s0, s1, 2, RA.length, (s, j) => { const a = RA[j] - .35 * eq(s), y = Rh(s, a) - dip(s, a) + lift(s, a, 8), w = ss(SEA + 1.2, SEA + .1, y), q = (1 + fbm(s * .07, a * .1 + 4, 3) * .16) * mix(1, .5, w); return [right(s) + a, y, q, q * .97, q * .94]; }); };
+  sandSides(G[2], 1444, L);
   // 길: 마을·해안은 밝은 돌, 해변은 나무판과 모래
-  const lane = (s, j, M) => { const l = left(s) - .9, r = right(s) + .6, u = mix(l, r, j / (M - 1)), out = u < left(s) || u > right(s), e = ss(.9, 0, Math.min(u - l, r - u)), n = fbm(s * .06, u * .25, 3), t = Math.exp(-u * u * .35), q = 1.06 + n * .3 + t * .1 - e * .3; return [u, ground(s, clamp(u, left(s), right(s))) - (out ? .05 : 0), q, q * .985, q * .95]; }; // 사람이 많이 다닌 가운데는 닳아 밝다
+  const lane = (s, j, M) => { const l = left(s) - .9, r = right(s) + .6, u = mix(l, r, j / (M - 1)), out = u < left(s) || u > right(s), e = ss(.9, 0, Math.min(u - l, r - u)), n = fbm(s * .06, u * .25, 3), t = Math.exp(-u * u * .35), q = 1.06 + n * .3 + t * .1 - e * .3; return [u, ground(s, clamp(u, left(s), right(s))) - (out ? .05 : 0), q * 1.03, q * .97, q * .87]; }; // 사람이 많이 다닌 가운데는 닳아 밝다
   two(G[0], G[5], VC, (g, a, b) => ribbon(g, road, a, b, 1, 13, (s, j) => lane(s, j, 13)), 0, 730); two(G[1], G[6], CC, (g, a, b) => ribbon(g, road, a, b, 1, 13, (s, j) => { const o = lane(s, j, 13); return [o[0], o[1], o[2] * .9, o[3] * .88, o[4] * .84]; }), 730, ZZ.d0 + 6);
   strip(G[2], deck, ZZ.d0, ZZ.d1, 1, 11, (s, j) => { const u = mix(left(s) - .25, right(s) + .25, j / 10), q = 1.35 + ns(s * .4, 3) * .12 - .25 * Math.exp(-u * u * .5); return [u, ground(s, u) - K.rampAt(s, u) + .03, q, q * 1.02, q * 1.06]; });
   strip(G[2], sand, ZZ.d1 - 6, L, 1, 11, (s, j) => { const u = mix(left(s) - .3, right(s) + .3, j / 10), q = 1 + fbm(s * .1, u * .3, 3) * .16 - .12 * Math.exp(-u * u * .4); return [u, ground(s, u) - .01, q, q * .98, q * .96]; });

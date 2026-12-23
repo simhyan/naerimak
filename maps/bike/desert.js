@@ -1,7 +1,7 @@
 // 사막 협곡: 노을빛 붉은 바위 협곡. 흰 바위 능선 → 떨어져 붉은 흙길 → 협곡 가장자리 → 마른 개울 바닥 → 결승
 import * as THREE from 'three';
 import * as K from '../../track.js';
-import { v } from '../../kit.js';
+import { v, gorge } from '../../kit.js';
 import { sunAt } from '../../look.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -10,7 +10,7 @@ const OPEN = [[60, 470], [1360, 1880]]; // 오른쪽 낭떠러지
 const RIDGE = [[60, 470, 1], [1360, 1880, .55]]; // 왼쪽도 낮게 꺼진 능선
 const SLICK = [[0, 500], [1480, 1590], [2040, 2110]]; // 흰 바위 길
 const win = (L, s, e = 7) => { let k = 0; for (const [a, b, w = 1] of L) k = Math.max(k, w * ss(a - e, a + e, s) * (1 - ss(b - e, b + e, s))); return k; };
-const oR = s => win(OPEN, s), lwk = s => win(RIDGE, s, 55), oF = s => win(OPEN, s, 45), slk = s => win(SLICK, s, 14);
+const oR = s => win(OPEN, s), lwk = s => win(RIDGE, s, 55), slk = s => win(SLICK, s, 14);
 export const def = {
   id: 'desert', L: 2600, finish: 2480, sun: sunAt(-150, 25), Z: {},
   turn: [[40, 0], [110, .48], [180, -.56], [260, .48], [340, -.4], [420, .32], [500, 0], [560, .95], [600, -.95], [650, .88], [700, -.8], [760, .56], [830, 0], [900, -.72], [960, .8], [1020, -.64], [1090, .56], [1160, 0], [1240, .95], [1290, -.48], [1360, 0], [1450, .4], [1560, -.48], [1680, .45], [1800, -.4], [1890, 0], [1960, .88], [2030, -.88], [2100, .8], [2170, -.72], [2250, .48], [2330, 0], [9999, 0]],
@@ -35,7 +35,7 @@ export const def = {
 
 export async function build(k, scene, tick) {
   await k.need('cliff_c cliff_n bark_c bark_n');
-  const { T, add, tri, flat, ribbon, Pile, along, people, bushes, boulders, trees, verge, card, bill } = k;
+  const { T, add, tri, flat, ribbon, big, Pile, along, people, bushes, boulders, trees, verge, card, bill } = k;
   const G = [0, 1, 2, 3].map(() => { const g = new THREE.Group(); scene.add(g); return g; }); // 3: 늘 보임
   const R = K.rnd(4177), rr = (a, b) => a + (b - a) * R(), L = def.L, F = def.finish;
   const one2 = (g, geo, mat, l, o) => { if (!l.length) return; const m = k.inst(g, geo, mat, l.length, (d, i) => { const e = l[i]; d.position.copy(e.p); d.rotation.set(e.rx || 0, e.ry || 0, e.rz || 0); d.scale.set(e.k, e.sy || e.k, e.k); return e.c; }, o); m.frustumCulled = true; m.computeBoundingSphere(); };
@@ -44,7 +44,7 @@ export async function build(k, scene, tick) {
   // 왼쪽: 붉은 흙 언덕(위로 솟음) 또는 능선(아래로 꺼짐)
   const ledge = (s, A) => 3.4 * ss(-.02, .045, fbm(s * .012 + 3, A * .035 + 1, 3)) * ss(2, 9, A) + 7 * ss(.08, .13, fbm(s * .008 + 9, A * .016, 3)) * ss(14, 30, A);
   const leftY = (s, A) => {
-    const g0 = ground(s, left(s) - .7), w = lwk(s);
+    const g0 = ground(s, left(s) - .7), w = gorge(RIDGE, s, A, 55);
     const yW = Math.max(VY + 10, g0 + 1.1 * ss(0, 2.2, A) + 12 * ss(2, 45, A) * (1 + .6 * fbm(s * .008, 2.2, 2)) + fbm(s * .006, A * .007 + 3, 4) * 40 * ss(20, 160, A) + fbm(s * .02, A * .02 + 8, 3) * 5 * ss(4, 40, A) + ledge(s, A) - Math.max(0, A - 80) * .4);
     const yR = Math.max(VY + 20, g0 - .3 * ss(0, 1.2, A) - Math.max(0, A - 1) * .6 + fbm(s * .02, A * .02 + 7, 3) * 10 * ss(4, 60, A));
     return mix(yW, yR, w);
@@ -58,29 +58,22 @@ export async function build(k, scene, tick) {
   const landM = tri({ c: T.cliff_c, n: T.cliff_n, k: .085, bump: 1.1, con: .6, hue: .9, tint: ROCK, mono: MONO, top: { c: T.sand_c, n: T.sand_n, k: .3, tint: SOIL.map(x => x * .84) } }), dirtM = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 2.9, 1 / 2.9), bump: 1.5 }), boulder = tri({ c: T.cliff_c, n: T.cliff_n, k: .3, bump: 1.3, hue: .8, mono: MONO });
   const er = s => right(s) + .7 + (ns(s * .45, 3) * .3 + ns(s * 1.6, 8) * .14) * oR(s), rag = (s, e) => .55 * (ns(s * .5, e * 9) * .5 + .5); // 길 끝은 들쭉날쭉하다
   const NL = 16, NM = 9, NR = 22, AL = t => .8 + 330 * t * t + ss(.85, 1, t) * 350, AR = t => 300 * t * t + ss(.85, 1, t) * 250;
-  const on = (s, sd, a) => { const N = sd < 0 ? NL : NR, f = sd < 0 ? leftY : rightY, at = j => far(s, sd, (sd < 0 ? AL : AR)(j / (N - 1))); let j = 0; while (j < N - 2 && at(j + 1) < a) j++; const p = at(j), q = at(j + 1); return mix(f(s, p), f(s, q), clamp((a - p) / (q - p), 0, 1)); };
+  let hL, hR; const on = (s, sd, a) => sd < 0 ? hL(s, left(s) - .7 - a) : hR(s, right(s) + .7 + a), steep = (s, e, a) => Math.abs(on(s, e, a + 1.5) - on(s, e, Math.max(0, a - 1.5))) > 3; // 그물눈 위의 높이, 나무와 돌이 설 수 없는 벼랑
   const sideL = (s, j) => { if (j === NL) { const l = left(s) - .7 + rag(s, 1); return [l, ground(s, l) - .12, 1, 1, 1]; } const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, .8 + 330 * t * t + ss(.85, 1, t) * 350), l = left(s), y = mix(leftY(s, A), VY + 6, ss(.85, 1, t)), e = 1 - .2 * ss(20, 200, A); return [l - .7 - A, y, ...tone(s, y - base(s), A, e, .35 * ss(3, 20, A))]; };
   const road = (s, j) => { const q = j / (NM - 1), u = mix(left(s) - .9, oR(s) > .02 ? er(s) : right(s) + .9, q), m = Math.abs(q - .5) * 2, w = ss(.15, 0, Math.abs(Math.abs(u) - .5)) * .08; return [u, ground(s, u) - (m > .95 && oR(s) < .5 ? .1 : 0), ...sand(s, u, 1.12 - w * .8 - m * m * .16)]; };
   const sideR = (s, j) => {
-    const t = j / (NR - 1), o = mix(oR(s), oF(s), ss(.02, .35, t)), r = er(s) - .7 - rag(s, 2) * (1 - oR(s)), g0 = ground(s, r + .7) - .12 * (1 - oR(s)), Dc = Math.max(40, base(s) - VY);
+    const t = j / (NR - 1), Ab = 300 * t * t + ss(.85, 1, t) * 250, o = mix(oR(s), gorge(OPEN, s, Ab), ss(.02, .35, t)), r = er(s) - .7 - rag(s, 2) * (1 - oR(s)), g0 = ground(s, r + .7) - .12 * (1 - oR(s)), Dc = Math.max(40, base(s) - VY);
     const h = -Dc * Math.pow(t, 1.45), Ac = -h * .22 + (j ? fbm(s * .05 + 9, h * .03, 4) * Math.min(16, -h * .25) + Math.abs(ns(h * .2, s * .02)) * Math.min(3, -h * .2) : 0) + ss(.8, 1, t) * 420, yc = g0 + h - (j ? .1 : 0);
-    const Ab = 300 * t * t + ss(.85, 1, t) * 250, yb = mix(rightY(s, Ab), VY + 3, ss(.85, 1, t));
+    const yb = mix(rightY(s, Ab), VY + 3, ss(.85, 1, t));
     const A = mix(Ab, Ac, o), y = mix(yb, yc, o);
     return [r + .7 + far(s, 1, A), y, ...tone(s, y - g0, A, 1 - .25 * o * ss(0, 200, -h), mix(.35 * ss(3, 20, A), .75, o))];
-  };
-  const big = (g, mat, s0, s1, ds, M, f, len = 240) => {
-    const n = Math.ceil((s1 - s0) / ds) + 1, P = new Float32Array(n * M * 3), Cc = new Float32Array(n * M * 3), p = v(0, 0, 0);
-    for (let i = 0; i < n; i++) { const s = Math.min(s1, s0 + i * ds); for (let j = 0; j < M; j++) { const r = f(s, j), q = i * M + j; pos(s, r[0], 0, p); P.set([p.x, r[1], p.z], q * 3); Cc.set([r[2], r[3], r[4]], q * 3); } }
-    const idx = (a, b) => { const x = []; for (let i = a; i < b; i++) for (let j = 0; j < M - 1; j++) { const q = i * M + j; x.push(q, q + 1, q + M, q + 1, q + M + 1, q + M); } return x; };
-    const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(P, 3)); w.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); w.setIndex(idx(0, n - 1)); w.computeVertexNormals();
-    const step = Math.round(len / ds); for (let a = 0; a < n - 1; a += step) { const b = Math.min(n - 1, a + step), q = new THREE.BufferGeometry(), bx = new THREE.Box3(); for (const k in w.attributes) q.setAttribute(k, w.attributes[k]); q.setIndex(idx(a, b)); for (let i = a * M; i < (b + 1) * M; i++) bx.expandByPoint(p.fromArray(P, i * 3)); q.boundingBox = bx; q.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); add(g, q, mat); }
   };
   // 흰 바위 길은 바위 무늬로 따로 깐다 (모래 무늬는 너무 붉다)
   const slickM = tri({ c: T.cliff_c, n: T.cliff_n, k: .1, bump: .6, con: .6, hue: .6, mono: MONO });
   const roadS = (s, j) => { const r = road(s, j), n = fbm(s * .03, r[0] * .2 + 6, 3), b = band(s, r[0] * .7 + s * .1) * .5; return [r[0], r[1], ...PALE.map((x, i) => mix(x, ROCK[i] * 1.12, b) * (.98 + n * .2))]; };
-  big(G[3], landM, 0, L, 1.5, NL + 1, sideL);
+  hL = big(G[3], landM, 0, L, 1.5, NL + 1, sideL);
   let a0 = 0; for (const [a, b] of SLICK) { if (a > a0) ribbon(G[3], dirtM, a0, a, 1.5, NM, road); big(G[3], slickM, a, b, 1.5, NM, roadS); a0 = b; } ribbon(G[3], dirtM, a0, L, 1.5, NM, road);
-  big(G[3], landM, 0, L, 2, NR, sideR); tick();
+  hR = big(G[3], landM, 0, L, 2, NR, sideR); tick();
   // 점프대: 흙을 다져 쌓은 둔덕
   for (const r of K.RAMPS) {
     const m = 10; ribbon(G[1], dirtM, r.s - r.len, r.s, 1, m, (s, j) => { const q = j / (m - 1) * 2 - 1, u = r.u + q * r.w, lip = s > r.s - 1.3; return [u * .998, ground(s, u * .996) + .03, ...sand(s, u, lip ? 1.3 : 1.08)]; }, { cast: 1 });
@@ -92,18 +85,18 @@ export async function build(k, scene, tick) {
   // 문: 출발과 결승
   const sign = { txt: 'NAERIMAK 사막 협곡', bg: '#8a3b12' }; if (!def.cont) k.gate(G[0], 16, 8.8, 8.8, sign); if (!def.mid) k.gate(G[2], F, 5.6, 5.6, { ...sign, txt: '결승' }); // 이어 붙인 맵: 앞 맵은 결승 문, 뒤 맵은 출발 문을 뺀다
   // 관중
-  const crowd = []; const fan = (s0, s1, n, U0) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(U0, U0 + 5), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = e < 0 ? leftY(s, A) : rightY(s, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
+  const crowd = []; const fan = (s0, s1, n, U0) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(U0, U0 + 5), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = on(s, e, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
   if (!def.cont) fan(4, 40, 46, 1.2); const cG0 = crowd.splice(0); fan(F - 60, F + 30, 90, 1.2);
   people(G[0], cG0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
   // 낭떠러지 쪽 말뚝
   const stakes = [[], [], []];
-  for (let s = 70; s < F; s += 9) if (oR(s) > .9) stakes[grp(s)].push({ s, p: pos(s, right(s) + .62).setY(ground(s, right(s) + .62) + .45), rz: rr(-.06, .06), rx: rr(-.06, .06), k: 1, c: (s / 9 | 0) % 3 ? [.34, .26, .19] : [.07, .16, .3] });
+  for (let s = 70; s < F; s += 9) if (oR(s) > .9) stakes[grp(s)].push({ s, p: pos(s, right(s) + .62).setY(ground(s, right(s) + .62) + .45), rz: rr(-.06, .06), rx: rr(-.06, .06), k: 1, c: (s / 9 | 0) % 3 ? [.27, .2, .14] : [.4, .33, .26] });
   const stG = new THREE.CylinderGeometry(.032, .04, 1.2, 9), stM = new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .5 }); stakes.forEach((l, i) => one2(G[i], stG, stM, l, { cast: 1 }));
   // 덤불과 붉은 꽃: 흙길 둘레에 많이, 바위 능선에는 드문드문
   const bu = [[], [], []], wood = [[], [], []];
   for (let i = 0; i < 5200; i++) {
     const s = rr(10, F + 50), e = R() < .5 ? -1 : 1, rock = slk(s) > .5; if (rock && R() < .7) continue;
-    const a = R() < .55 ? rr(.3, 5) : rr(5, 60); if (e > 0 && oR(s) > .2) continue; if (e < 0 && lwk(s) > .5 && a > 3) continue; if (fbm(s * .03 + e * 9, a * .05, 3) < -.12) continue; // 무리 지어 난다
+    const a = R() < .55 ? rr(.3, 5) : rr(5, 60); if (e > 0 && oR(s) > .2) continue; if (e < 0 && lwk(s) > .5 && a > 3 || steep(s, e, a)) continue; if (fbm(s * .03 + e * 9, a * .05, 3) < -.12) continue; // 무리 지어 난다
     const u = e < 0 ? left(s) - .7 - a : right(s) + .7 + a, y = on(s, e, a), t = R(), it = { s, p: pos(s, u).setY(y - .03), ry: rr(0, 6) };
     if (a > 9 && t < .1) wood[grp(s)].push({ s, p: pos(s, u).setY(y - .2), h: rr(2.2, 4.8), row: R() < .4 ? 0 : 1, c: k.shade([1.35, 1.25, .95], rr(.75, 1.1)) });
     else if (t < .42) bu[grp(s)].push({ ...it, k: rr(.55, 1.5), q: 1, c: k.shade([1.2, 1.08, .85], rr(.8, 1.15)) });
@@ -117,7 +110,7 @@ export async function build(k, scene, tick) {
     const br = (a, d, len, r, n) => { const b = a.clone().addScaledVector(d, len); const m0 = a.clone().lerp(b, .5).add(v(q(-.12, .12), 0, q(-.12, .12)).multiplyScalar(len)); p.limb([a, m0, b], n > 1 ? 9 : 6, i => r * [1, .8, .62][i] * (n > 2 && !i ? 1.5 : 1), col); if (n <= 0) return; const m = n > 2 ? 3 : 2; for (let i = 0; i < m; i++) { const nd = d.clone().add(v(q(-.9, .9), q(-.1, .5), q(-.9, .9))).normalize(); br(b, nd, len * q(.55, .75), r * .62, n - 1); } };
     br(v(0, -.3, 0), v(q(-.15, .15), 1, q(-.15, .15)).normalize(), q(1.5, 2.2), .15, 4); return p.geo(); });
   const dry = tri({ c: T.bark_c, n: T.bark_n, k: 1.4, bump: 1, hue: .6 }), dl = [[], [], []];
-  for (let i = 0; i < 90; i++) { const s = rr(500, F + 40); if (slk(s) > .5) continue; const e = R() < .55 ? -1 : 1; if (e > 0 && oR(s) > .2) continue; const a = rr(2.5, 40), u = e < 0 ? left(s) - .7 - a : right(s) + .7 + a, y = on(s, e, a) - .1, kk = rr(.9, 1.8); dl[R() * 3 | 0].push({ s, p: pos(s, u).setY(y), ry: rr(0, 6), rz: rr(-.12, .12), k: kk, c: [1, 1, 1].map(x => x * rr(.8, 1.1)) }); }
+  for (let i = 0; i < 90; i++) { const s = rr(500, F + 40); if (slk(s) > .5) continue; const e = R() < .55 ? -1 : 1; if (e > 0 && oR(s) > .2) continue; const a = rr(2.5, 40); if (steep(s, e, a)) continue; const u = e < 0 ? left(s) - .7 - a : right(s) + .7 + a, y = on(s, e, a) - .1, kk = rr(.9, 1.8); dl[R() * 3 | 0].push({ s, p: pos(s, u).setY(y), ry: rr(0, 6), rz: rr(-.12, .12), k: kk, c: [1, 1, 1].map(x => x * rr(.8, 1.1)) }); }
   dl.forEach((l, i) => l.length && along(G[3], dead[i], dry, l, { cast: 1, reach: 330 }));
   // 바위: 길가 조약돌, 비탈의 큰 붉은 바위
   const st = [[], [], []];
@@ -125,11 +118,11 @@ export async function build(k, scene, tick) {
     const s = rr(8, F + 60), e = R(); let u, y, q;
     if (e < .45) { q = rr(.2, .6); u = left(s) - rr(.5, 1.5); y = on(s, -1, Math.max(.8, left(s) - .7 - u)); }
     else if (e < .65) { if (oR(s) > .2) continue; q = rr(.2, .6); u = right(s) + rr(.5, 1.6); y = on(s, 1, Math.max(0, u - right(s) - .7)); }
-    else { if (lwk(s) > .3) continue; const A = rr(4, 70); q = rr(.8, 3.6) * (1 + A / 60); const Af = far(s, -1, A); u = left(s) - .7 - Af; y = on(s, -1, Af); }
+    else { if (lwk(s) > .3) continue; const A = rr(4, 70); q = rr(.8, 3.6) * (1 + A / 60); const Af = far(s, -1, A); if (steep(s, -1, Af)) continue; u = left(s) - .7 - Af; y = on(s, -1, Af); }
     st[grp(s)].push({ s, p: pos(s, u).setY(y + q * .08), k: q * (e < .65 ? .75 : 1), c: rockC(s, i * 3, rr(.8, 1.05)) });
   }
   st.forEach((l, i) => boulders(G[i], l, boulder));
-  [[4, 1000], [1000, 1900], [1900, L - 4]].forEach(([a, b], i) => verge(G[i], a, b, { mat: boulder, c: [.84, .62, .5], gc: [1.25, 1.12, .85], q: [3, 3, 1], k: .42, L: s => left(s) - .45, R: s => (oR(s) > .5 ? er(s) - .1 : right(s) + .45), y: (s, u) => u < left(s) - .7 ? leftY(s, left(s) - .7 - u) : u > right(s) + .7 && oR(s) < .5 ? rightY(s, u - right(s) - .7) : ground(s, u), '-1': { n: 5, kx: .24, g: 2, w: .85 }, 1: { n: 4, kx: .2, g: 1.7, w: .75, cut: s => oR(s) > .3 }, skip: (s, e) => slk(s) > .5 && (s * 7 | 0) % 3 || K.rampAt(s, 0) > .05 }));
+  [[4, 1000], [1000, 1900], [1900, L - 4]].forEach(([a, b], i) => verge(G[i], a, b, { mat: boulder, c: [.84, .62, .5], gc: [1.25, 1.12, .85], q: [3, 3, 1], k: .42, L: s => left(s) - .45, R: s => (oR(s) > .5 ? er(s) - .1 : right(s) + .45), y: (s, u) => u < left(s) - .7 ? on(s, -1, left(s) - .7 - u) : u > right(s) + .7 && oR(s) < .5 ? on(s, 1, u - right(s) - .7) : ground(s, u), '-1': { n: 5, kx: .24, g: 2, w: .85 }, 1: { n: 4, kx: .2, g: 1.7, w: .75, cut: s => oR(s) > .3 }, skip: (s, e) => slk(s) > .5 && (s * 7 | 0) % 3 || K.rampAt(s, 0) > .05 }));
   tick();
   farLand(k, G[3]); tick();
   // 아지랑이: 협곡 위 먼지 안개

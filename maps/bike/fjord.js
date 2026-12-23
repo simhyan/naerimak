@@ -1,14 +1,15 @@
 // 피오르: 눈 덮인 고개 찻길(노란 중앙선) → 바다 위 풀밭 능선 외길(오른쪽 낭떠러지) → 비 오는 피오르 마을(젖은 찻길, 빨간·검은 나무집, 풀 지붕) → 바닷가 결승
 import * as THREE from 'three';
 import * as K from '../../track.js';
-import { v } from '../../kit.js';
+import { v, gorge } from '../../kit.js';
 import { sunAt } from '../../look.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
 const P1 = 880, P2 = 1500; // 고개 → 능선 → 마을
 const OPEN = [[935, 1465]]; // 오른쪽 낭떠러지
 const win = (L, s, e = 7) => { let k = 0; for (const [a, b] of L) k = Math.max(k, ss(a - e, a + e, s) * (1 - ss(b - e, b + e, s))); return k; };
-const w0 = s => 1 - ss(P1 - 40, P1 + 20, s), w2 = s => ss(P2 - 30, P2 + 30, s), w1 = s => (1 - w0(s)) * (1 - w2(s)), oR = s => win(OPEN, s), oF = s => win(OPEN, s, 45);
+// 구역이 바뀌는 곳. 길에서 먼 땅(A 미터)일수록 고개는 일찍 끝나고 마을 산은 늦게 시작해, 산이 길에 직각으로 잘리지 않고 비스듬히 바다로 내려간다
+const w0 = (s, A = 0) => { const a = Math.max(0, A - 25), x = s + ns(A * .03, 3.3) * Math.min(a, 60) * .5; return 1 - ss(P1 - 40 - 1.4 * a, P1 + 20 - .55 * a, x); }, w2 = (s, A = 0) => { const a = Math.max(0, A - 45), x = s + ns(A * .027, 8.1) * Math.min(a, 60) * .5; return ss(P2 - 30 + .5 * a, P2 + 30 + 1.5 * a, x); }, w1 = (s, A = 0) => (1 - w0(s, A)) * (1 - w2(s, A)), oR = s => win(OPEN, s);
 const LOOK = o => ({ top: C(.05, .15, .4), mid: C(.27, .44, .7), hor: C(.84, .86, .9), fog: C(.6, .69, .82), fd: .00024, fh: .0014, glow: .8, hs: C(.58, .71, .95), hg: C(.4, .42, .34), hi: 1, sun: C(1, .92, .79), si: 4.3, cloud: .35, star: 0, ex: .84, env: .75, amb: .62, ...o });
 export const def = {
   id: 'fjord', L: 2700, finish: 2580, sun: sunAt(112, 50), Z: {}, rocks: false,
@@ -32,8 +33,8 @@ export const def = {
 };
 
 export async function build(k, scene, tick) {
-  await k.need('crag_c crag_n turf_c turf_n tar_c tar_n plank_c plank_n wall_c wall_n keep_c keep_n slate_c slate_n snow_c trail_n');
-  const { T, add, tri, flat, ribbon, Pile, frameAt, people, bushes, boulders, trees, verge, card, bill, pane, time, an } = k;
+  await k.need('crag_c crag_n turf_c turf_n tar_c tar_n plank_c plank_n wall_c wall_n keep_c keep_n slate_c slate_n snow_c snow_n');
+  const { T, add, tri, flat, ribbon, big, Pile, frameAt, people, bushes, boulders, trees, verge, card, bill, pane, time, an } = k;
   const G = [0, 1, 2, 3, 4].map(() => { const g = new THREE.Group(); scene.add(g); return g; }); // 0 고개, 1 능선, 2 마을, 3 늘 보임, 4 비
   const R = K.rnd(1905), rr = (a, b) => a + (b - a) * R(), L = def.L, F = def.finish, SEA = base(F) - 2.2; tick();
   const cv = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = an; return t; };
@@ -42,14 +43,14 @@ export async function build(k, scene, tick) {
   const kav = new Float32Array(L + 2); { const c = []; for (let s = 0; s <= L + 1; s++) c.push(K.curv(s)); for (let s = 0; s <= L + 1; s++) { let a = 0, n = 0; for (let q = -60; q <= 60; q += 4) { a += c[clamp(s + q, 0, L + 1)]; n++; } kav[s] = a / n; } }
   const ext = (s, sd) => { const q = kav[clamp(Math.round(s), 0, L + 1)] * sd; return q > 0 ? clamp(.6 / q, 25, 700) : 700; }, far = (s, sd, A) => { const e = ext(s, sd); return e * Math.tanh(A / e); };
   const leftY = (s, A) => {
-    const g0 = ground(s, left(s) - .7), n = fbm(s * .006, A * .007 + 3, 4), a = w0(s), b = w1(s), c = w2(s);
+    const g0 = ground(s, left(s) - .7), n = fbm(s * .006, A * .007 + 3, 4), a = w0(s, A), b = w1(s, A), c = w2(s, A);
     const yP = g0 + 1 * ss(0, 2, A) + A * .42 + n * 30 * ss(15, 150, A) + fbm(s * .03, A * .03, 3) * 3 * ss(3, 30, A);
     const yR = g0 - .3 * ss(0, 1.2, A) - Math.max(0, A - 1) * .85 + fbm(s * .02, A * .02 + 7, 3) * 8 * ss(4, 60, A);
     const yV = g0 + .5 * ss(0, 2, A) + A * .16 + Math.max(0, A - 70) * .7 + n * 40 * ss(60, 250, A);
     return Math.max(SEA - 8, a * yP + b * yR + c * yV);
   };
   const rightY = (s, A) => {
-    const g0 = ground(s, right(s) + .7), n = fbm(s * .013 + 5, A * .015, 4), a = w0(s), b = w1(s), c = w2(s);
+    const g0 = ground(s, right(s) + .7), n = fbm(s * .013 + 5, A * .015, 4), a = w0(s, A), b = w1(s, A), c = w2(s, A);
     const yP = g0 + .3 * ss(0, 1.5, A) - A * .34 + n * 9 * ss(5, 60, A);
     const yR = g0 - .2 - Math.max(0, A - .4) * 2.4 + n * Math.min(14, A * .2);
     const yV = g0 + .3 * ss(0, 1.5, A) - A * .2 + n * 3 * ss(8, 40, A);
@@ -64,24 +65,17 @@ export async function build(k, scene, tick) {
   };
   const landM = tri({ c: T.crag_c, n: T.crag_n, k: .075, bump: 1.6, hue: .7, tint: [.95, 1.12, 1.8], lay: [.74, .77, .83], top: { c: T.turf_c, n: T.turf_n, k: 1 / 12, tint: [1.02, 1.24, 1.05] } });
   const er = s => right(s) + .7 + (ns(s * .45, 3) * .3 + ns(s * 1.6, 8) * .14) * oR(s), rag = (s, e) => .6 * (ns(s * .5, e * 9) * .5 + .5); // 길 끝은 들쭉날쭉하다
-  const NL = 16, NM = 9, NR = 20, AL = t => .8 + 330 * t * t + ss(.85, 1, t) * 350, AR = t => 300 * t * t + ss(.85, 1, t) * 250;
-  const on = (s, sd, a) => { const N = sd < 0 ? NL : NR, f = sd < 0 ? leftY : rightY, at = j => far(s, sd, (sd < 0 ? AL : AR)(j / (N - 1))); let j = 0; while (j < N - 2 && at(j + 1) < a) j++; const p = at(j), q = at(j + 1); return mix(f(s, p), f(s, q), clamp((a - p) / (q - p), 0, 1)); }; // 그물눈 위의 높이
-  const sideL = (s, j) => { const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, .8 + 330 * t * t + ss(.85, 1, t) * 350), y = mix(leftY(s, A), SEA - 6, ss(.85, 1, t)); return [left(s) - .7 - A, y, ...land(s, A, y, -1)]; };
+  const NL = 18, NM = 9, NR = 20, AL = t => .8 + 300 * t * t + 380 * t ** 6;
+  let hL, hR; const on = (s, sd, a) => sd < 0 ? hL(s, left(s) - .7 - a) : hR(s, right(s) + .7 + a); // 그물눈 위의 높이
+  const sideL = (s, j) => { const t = (NL - 1 - j) / (NL - 1), A = far(s, -1, AL(t)), y = mix(leftY(s, A), SEA - 6, ss(.76 + .12 * ns(s * .007, 4), 1, t)); return [left(s) - .7 - A, y, ...land(s, A, y, -1)]; };
   const sideR = (s, j) => {
-    const t = j / (NR - 1), o = mix(oR(s), oF(s), ss(.02, .35, t)), r = er(s) - .7 - rag(s, 2) * (1 - oR(s)), g0 = ground(s, r + .7) - .1 * (1 - oR(s)), Dc = Math.max(30, g0 - SEA);
+    const t = j / (NR - 1), Ab = 300 * t * t + ss(.85, 1, t) * 250, o = mix(oR(s), gorge(OPEN, s, Ab), ss(.02, .35, t)), r = er(s) - .7 - rag(s, 2) * (1 - oR(s)), g0 = ground(s, r + .7) - .1 * (1 - oR(s)), Dc = Math.max(30, g0 - SEA);
     const h = -Dc * Math.pow(t, 1.3), Ac = -h * .32 + (j ? fbm(s * .05 + 9, h * .03, 4) * Math.min(14, -h * .25) : 0) + ss(.8, 1, t) * 420, yc = g0 + h - (j ? .1 : 0);
-    const Ab = 300 * t * t + ss(.85, 1, t) * 250, yb = mix(rightY(s, Ab), SEA - 6, ss(.85, 1, t)), A = mix(Ab, Ac, o), y = mix(yb, yc, o);
+    const yb = mix(rightY(s, Ab), SEA - 6, ss(.85, 1, t)), A = mix(Ab, Ac, o), y = mix(yb, yc, o);
     return [r + .7 + far(s, 1, A), y, ...land(s, A, y, 1)];
   };
-  const big = (g, mat, s0, s1, ds, M, f, len = 240) => {
-    const n = Math.ceil((s1 - s0) / ds) + 1, Pp = new Float32Array(n * M * 3), Cc = new Float32Array(n * M * 3), p = v(0, 0, 0);
-    for (let i = 0; i < n; i++) { const s = Math.min(s1, s0 + i * ds); for (let j = 0; j < M; j++) { const r = f(s, j), q = i * M + j; pos(s, r[0], 0, p); Pp.set([p.x, r[1], p.z], q * 3); Cc.set([r[2], r[3], r[4]], q * 3); } }
-    const idx = (a, b) => { const x = []; for (let i = a; i < b; i++) for (let j = 0; j < M - 1; j++) { const q = i * M + j; x.push(q, q + 1, q + M, q + 1, q + M + 1, q + M); } return x; };
-    const w = new THREE.BufferGeometry(); w.setAttribute('position', new THREE.BufferAttribute(Pp, 3)); w.setAttribute('color', new THREE.BufferAttribute(Cc, 3)); w.setIndex(idx(0, n - 1)); w.computeVertexNormals();
-    const step = Math.round(len / ds); for (let a = 0; a < n - 1; a += step) { const b = Math.min(n - 1, a + step), q = new THREE.BufferGeometry(), bx = new THREE.Box3(); for (const kk in w.attributes) q.setAttribute(kk, w.attributes[kk]); q.setIndex(idx(a, b)); for (let i = a * M; i < (b + 1) * M; i++) bx.expandByPoint(p.fromArray(Pp, i * 3)); q.boundingBox = bx; q.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); add(g, q, mat); }
-  };
-  big(G[3], landM, 0, L, 1.5, NL + 1, (s, j) => { if (j < NL) return sideL(s, j); const u = left(s) - .7 + rag(s, 1), y = ground(s, u) - .1; return [u, y, ...land(s, 0, y, -1)]; });
-  big(G[3], landM, 0, L, 2, NR, sideR); tick();
+  hL = big(G[3], landM, 0, L, 1.5, NL + 1, (s, j) => { if (j < NL) return sideL(s, j); const u = left(s) - .7 + rag(s, 1), y = ground(s, u) - .1; return [u, y, ...land(s, 0, y, -1)]; });
+  hR = big(G[3], landM, 0, L, 2, NR, sideR); tick();
   // 찻길(고개·마을): 바랜 아스팔트. 마을은 젖어 번들거린다. 능선은 흙 외길
   const REP = new THREE.Vector2(1 / 3.4, 1 / 3.4), dryRd = flat({ c: T.tar_c, n: T.tar_n, rep: REP, bump: .8, rough: .88 }), wetRd = flat({ c: T.tar_c, n: T.tar_n, rep: REP, bump: .6, wet: 1, env: 1.15 });
   const dirtM = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 2.6, 1 / 2.6), bump: 1.3, rough: .95 }), NK = 13;
@@ -90,7 +84,7 @@ export async function build(k, scene, tick) {
   ribbon(G[3], dryRd, 0, P1 + 30, 1.5, NK, road); ribbon(G[3], dirtM, P1 + 30, P2 - 10, 1.5, NM, trail); ribbon(G[3], wetRd, P2 - 10, L, 1.5, NK, road); tick();
   // 차선: 고개는 노란 두 줄, 마을은 흰 점선. 양 가장자리는 흰 줄
   const lineM = flat({ c: T.tar_c, n: T.tar_n, rep: REP, bump: .5, rough: .75, wear: .79, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
-  const stripe = (p, s0, s1, uf, w, col, dash = 0, gap = 0) => { for (let s = s0; s < s1; s += dash ? dash + gap : 1.5) { const e = Math.min(s1, s + (dash || 1.5)); const a = uf(s), b = uf(e), q = (ss_, u) => pos(ss_, u).setY(ground(ss_, u) + .018); p.quad(q(s, a - w), q(s, a + w), q(e, b + w), q(e, b - w), col, [a - w, s, a + w, s, b + w, e, b - w, e]); } };
+  const stripe = (p, s0, s1, uf, w, col, dash = 0, gap = 0) => { for (let s = s0; s < s1; s += dash ? dash + gap : 1.5) { const e = Math.min(s1, s + (dash || 1.5)); if (K.RAMPS.some(r => e > r.s - r.len && s < r.s + .3 && Math.abs(uf(s) - r.u) < r.w + .1)) continue; const a = uf(s), b = uf(e), q = (ss_, u) => pos(ss_, u).setY(ground(ss_, u) + .018); p.quad(q(s, a - w), q(s, a + w), q(e, b + w), q(e, b - w), col, [a - w, s, a + w, s, b + w, e, b - w, e]); } };
   const YL = [3.9, 2.7, .42], WH = [4, 4.1, 4];
   { const p = new Pile(); for (const o of [-.13, .13]) stripe(p, 24, P1 - 8, () => o, .055, YL); for (const sd of [-1, 1]) stripe(p, 24, P1 - 8, s => sd < 0 ? left(s) + .3 : right(s) - .3, .07, WH); add(G[0], p.geo(), lineM, { rec: 1 }); }
   { const p = new Pile(); stripe(p, P2 + 30, F + 40, () => 0, .07, WH, 3, 6); for (const sd of [-1, 1]) stripe(p, P2 + 30, F + 40, s => sd < 0 ? left(s) + .3 : right(s) - .3, .07, WH); add(G[2], p.geo(), lineM, { rec: 1 }); }
@@ -108,10 +102,10 @@ export async function build(k, scene, tick) {
   // ── 고개: 길가 눈 무더기, 전나무, 안내 기둥 ──
   const pines = [[], [], []], birch = [[], [], []], grp = s => s < P1 + 40 ? 0 : s < P2 + 20 ? 1 : 2, uOf = (s, e, a) => e < 0 ? left(s) - .7 - a : right(s) + .7 + a, gy = (s, e, a) => on(s, e, a);
   // 제설차가 밀어 놓은 눈 둑: 길을 따라 이어지며 높낮이가 들쭉날쭉하다
-  const snowM = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 3.1, 1 / 3.1), bump: 1.1, rough: .8, env: .5, spark: 1 });
-  for (const e of [-1, 1]) ribbon(G[0], snowM, 60, 640, .8, 9, (s, j) => {
-    const x = [-.25, .1, .45, .85, 1.3, 1.8, 2.4, 3.1, 3.9][e < 0 ? 8 - j : j], H = (.28 + .75 * (fbm(s * .05 + e * 5, 2, 3) * .5 + .5)) * ss(640, 330, s) - .22 * ss(300, 620, s) - 1.1 * ss(200, 460, s) * ss(.1, -.12, fbm(s * .021 + e * 4, 1, 2)), f = Math.sin(Math.PI * clamp((x + .3) / 4.2, 0, 1) ** .62), u = uOf(s, e, x - .35), b = (e < 0 ? leftY : rightY)(s, Math.max(0, x - .35)), y = b - .12 + H * f * (1 + .35 * fbm(s * .6, x * 1.4 + e, 3)), g = .86 + .14 * ns(s * .35, x * .8), w = .72 * ss(1.5, -.1, x + ns(s * .7, 4) * .7) + .16 * ss(.1, .5, ns(s * .22, x * .5 + 9)); // 길 쪽은 튄 흙으로 지저분하다
-    return [u, y, mix(.84, .4, w) * g, mix(.87, .36, w) * g, mix(.93, .32, w) * g]; }, { cast: 1 });
+  const snowM = tri({ c: T.snow_c, n: T.snow_n, k: .19, bump: 1.25, hue: .8, rough: .8 });
+  for (const e of [-1, 1]) ribbon(G[0], snowM, 60, 640, .7, 9, (s, j) => {
+    const x = [-.25, .1, .45, .85, 1.3, 1.8, 2.4, 3.1, 3.9][e < 0 ? 8 - j : j], H = (.28 + .75 * (fbm(s * .05 + e * 5, 2, 3) * .5 + .5)) * ss(640, 330, s) - .22 * ss(300, 620, s) - 1.1 * ss(200, 460, s) * ss(.1, -.12, fbm(s * .021 + e * 4, 1, 2)), f = Math.sin(Math.PI * clamp((x + .3) / 4.2, 0, 1) ** .62), u = uOf(s, e, x - .35), b = (e < 0 ? leftY : rightY)(s, Math.max(0, x - .35)), y = b - .12 + H * f * (1 + .35 * fbm(s * .6, x * 1.4 + e, 3)) + .16 * f * Math.min(1, H * 2) * Math.abs(ns(s * .9, x * 1.7 + e * 3)), g = .84 + .16 * ns(s * .35, x * .8), w = .72 * ss(1.5, -.1, x + ns(s * .7, 4) * .7) + .16 * ss(.1, .5, ns(s * .22, x * .5 + 9)); // 길 쪽은 튄 흙으로 지저분하다
+    return [u, y, mix(.8, .4, w) * g, mix(.835, .36, w) * g, mix(.9, .32, w) * g]; }, { cast: 1 });
   // 나무: 고개는 눈 얹힌 전나무, 아래로 갈수록 자작나무가 섞인다
   for (let i = 0; i < 6400; i++) {
     const s = rr(10, F + 40), e = R() < .5 ? -1 : 1, d = w1(s); if (d > .5 && R() < .85) continue; if (e > 0 && oR(s) > .2) continue;
@@ -198,8 +192,8 @@ export async function build(k, scene, tick) {
   // ── 비: 눈 둘레 상자 안에서 떨어지는 가는 줄. 마을에서만 ──
   { const N = 2600, g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv); const o = new Float32Array(N * 3); for (let i = 0; i < o.length; i++) o[i] = R(); g.setAttribute('o', new THREE.InstancedBufferAttribute(o, 3)); g.instanceCount = N;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time },
-      vertexShader: 'attribute vec3 o;uniform float t;varying float a;varying vec2 q;void main(){vec3 B=vec3(36.,22.,36.),c=cameraPosition,p=o*B;p.y-=t*15.+o.x*7.;p.x+=t*1.5;vec3 w=c+mod(p-c,B)-B*.5;vec3 r=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]));w+=r*position.x*.03+vec3(.08,1.,0.)*position.y*.75;float d=distance(w,c);a=smoothstep(.6,2.5,d)*(1.-smoothstep(9.,18.,d));q=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-      fragmentShader: 'varying float a;varying vec2 q;void main(){gl_FragColor=vec4(.82,.86,.92,a*.38*(1.-abs(q.x*2.-1.))*smoothstep(0.,.3,q.y));}' }));
+      vertexShader: 'attribute vec3 o;uniform float t;varying float a;varying vec2 q;void main(){vec3 B=vec3(36.,22.,36.),c=cameraPosition,p=o*B;p.y-=t*15.+o.x*7.;p.x+=t*1.5;vec3 w=c+mod(p-c,B)-B*.5;vec3 r=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]));float d=distance(w,c);w+=r*position.x*max(.005,d*.0016)+vec3(.09,1.,0.)*position.y*(.42+o.z*.3);a=smoothstep(1.,3.4,d)*(1.-smoothstep(10.,18.,d))*(.55+.45*o.y);q=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
+      fragmentShader: 'varying float a;varying vec2 q;void main(){gl_FragColor=vec4(.74,.78,.83,a*.5*(1.-abs(q.x*2.-1.))*smoothstep(0.,.35,q.y)*smoothstep(1.,.65,q.y));}' }));
     m.frustumCulled = false; m.renderOrder = 9; G[4].add(m); }
   return { vis: [[G[0], -1e9, P1 + 60], [G[1], P1 - 220, P2 + 120], [G[2], P2 - 320, 1e9], [G[3], -1e9, 1e9], [G[4], P2 - 20, 1e9]] };
 }
