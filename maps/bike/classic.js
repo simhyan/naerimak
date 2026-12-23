@@ -28,9 +28,9 @@ export const def = {
     { to: 920, blend: [ZZ.t1 + 22, ZZ.t1e - 26], free: 1, dust: [.92, .95, 1], da: .55, rate: 46, bob: .55, snd: 0,
       look: { top: C(.006, .075, .32), mid: C(.05, .25, .68), hor: C(.42, .66, .92), fog: C(.45, .64, .9), fd: .00021, hs: C(.42, .62, 1), hg: C(.75, .82, .95), hi: 1.25, sun: C(1, .95, .86), si: 3.5, dir: v(.72, .5, -.28), cloud: .0, star: 0, ex: 1.0, env: .9, fs: .8 } },
     { to: 1740, blend: [ZZ.t2 + 22, ZZ.t2e - 26], dust: [.62, .40, .26], da: .34, rate: 22, bob: 1, snd: 1, amb: .12,
-      look: { top: C(.07, .2, .48), mid: C(.3, .48, .72), hor: C(.72, .8, .86), fog: C(.50, .56, .58), fd: .00042, fh: .0015, hs: C(.66, .78, .95), hg: C(.55, .34, .22), hi: 1.15, sun: C(1, .83, .62), si: 3.0, dir: v(.55, .7, .25), cloud: .75, star: 0, ex: .74, env: .7 } },
+      look: { top: C(.07, .2, .48), mid: C(.3, .48, .72), hor: C(.72, .8, .86), fog: C(.52, .57, .6), fd: .00026, fh: .0014, hs: C(.66, .78, .95), hg: C(.55, .34, .22), hi: 1.15, sun: C(1, .83, .62), si: 3.0, dir: v(.55, .7, .25), cloud: .75, star: 0, ex: .74, env: .7 } },
     { night: 1, dust: [.5, .16, .05], da: .12, rate: 22, bob: 1.15, snd: 2,
-      look: { top: C(.002, .006, .034), mid: C(.006, .017, .085), hor: C(.026, .05, .15), fog: C(.013, .024, .075), fd: .0010, hs: C(.09, .2, .5), hg: C(.24, .13, .05), hi: .7, sun: C(.45, .6, 1), si: .5, dir: v(.35, .62, .7), cloud: .45, star: 1, ex: 1.12, env: 1 } }],
+      look: { top: C(.002, .005, .02), mid: C(.007, .014, .048), hor: C(.034, .046, .098), fog: C(.017, .024, .05), fd: .0010, hs: C(.13, .19, .36), hg: C(.24, .14, .07), hi: .75, sun: C(.45, .6, 1), si: .5, dir: v(.35, .62, .7), cloud: .45, star: 1, ex: 1.12, env: 1 } }],
   tunnels: [[ZZ.t1, ZZ.t1e], [ZZ.t2, ZZ.t2e]],
   dark: s => ss(ZZ.crack - 2, ZZ.crack + 10, s) * (1 - ss(ZZ.cracke - 8, ZZ.cracke + 3, s)) * .75,
   dn: s => ss(ZZ.t1e, ZZ.t1e + 50, s) * (1 - ss(ZZ.t2 - 50, ZZ.t2, s)),
@@ -40,18 +40,20 @@ export const def = {
 
 export async function build(k, scene, tick) {
   await k.need('snow_c snow_n trail_n alps_n cliff_c cliff_n wood_c wood_n fall cobble_c cobble_n plaster_c stucco_n slate_c slate_n hill_c hill_n wall_c wall_n leaf0 leaf2');
-  const alps = await fetch('a/alps.bin').then(r => r.arrayBuffer()).then(b => new Uint16Array(b));
   const G = [0, 1, 2].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), Tn = [0, 1].map(() => { const g = new THREE.Group(); scene.add(g); return g; });
   const R = K.rnd(77), rr = (a, b) => a + (b - a) * R();
-  await snowHill(k, G[0], alps, rr, R); tick(); cliff(k, G[1], rr, R); tick(); await makeTown(k, G[2]); tick();
+  await snowHill(k, G[0], rr, R); tick(); await cliff(k, G[1], rr, R); tick(); await makeTown(k, G[2]); tick();
   k.bore(Tn[0], Z.t1 - 2, Z.t1e, [.9, 1, 1.2], [1.7, 1.0, .66]); k.bore(Tn[1], Z.t2 - 2, Z.t2e, [1.3, .8, .5], [2.2, .85, .28]);
   // 언제 보이나: [묶음, 여기부터, 여기까지]
   return { vis: [[G[0], -1e9, Z.t1 + 46], [Tn[0], Z.t1 - 420, Z.t1e + 12], [G[1], Z.t1 + 26, 1744], [Tn[1], Z.t2 - 300, Z.t2e + 12], [G[2], 1738, 1e9]] };
 }
 
-async function snowHill(k, g, alps, rr, R) {
+// 길의 한 구간에서 얼마나 떨어진 곳인지: 먼 산은 길에서 멀어질수록 솟는다
+const nearOf = (a, b) => { const l = []; for (let s = a; s <= b; s += 50) l.push(pos(s, 0)); return (x, z) => { let n = 1e9; for (const p of l) n = Math.min(n, (p.x - x) ** 2 + (p.z - z) ** 2); return Math.sqrt(n); }; };
+
+async function snowHill(k, g, rr, R) {
   const { T, add, tri, flat, ribbon, Pile, frameAt, along, people, card, boulders, trees, portal } = k;
-  const snow = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 3.4, 1 / 3.4), bump: .75, rough: .78, env: .5, spark: 1.4 }), us = [];
+  const snow = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 4.4, 1 / 4.4), bump: .5, rough: .78, env: .5, spark: 1.4 }), us = [];
   for (const a of [0, 2, 4, 5.5, 7, 8.2, 9.2, 10.3, 12, 15, 20, 27, 36, 48, 64, 84, 110, 145]) { us.push(a); if (a) us.unshift(-a); }
   const prof = (s, u) => { const a = Math.max(0, Math.abs(u) - 8.4); let y = ground(s, u) - K.rampAt(s, u); if (a > 0) y += .95 * ss(0, 2.2, a) * (1 + .5 * ns(s * .2, u)) - Math.max(0, a - 2) * .06 + fbm(s * .03, u * .035 + 4, 4) * 15 * ss(2, 40, a) + (u < 0 ? 9 * ss(4, 34, a) : -5 * ss(6, 40, a)) - Math.pow(Math.max(a - 30, 0), 1.3) * .2; return y; };
   ribbon(g, snow, 0, Z.t1 + 6, 1.6, us.length, (s, j) => { const u = us[j], e = Math.abs(u) > 8.4 ? 1 : .93, w = Math.abs(u) <= 8.4 && s > 24 ? ss(1.7, .2, Math.abs(s % 14 - 7)) * .8 : 0; return [u, prof(s, u), mix(.86 * e, .16, w), mix(.885 * e, .42, w), mix(.93 * e, .88, w)]; });
@@ -61,15 +63,9 @@ async function snowHill(k, g, alps, rr, R) {
     for (const sd of [-1, 1]) ribbon(g, snow, r.s - r.len, r.s, 1, 5, (s, j) => { const t = K.rampAt(s, r.u); return [r.u + sd * (r.w + (4 - j) / 4 * .5), ground(s, r.u + r.w * sd * 1.3) - .2 + (t + .22) * j / 4, .88, .91, .97, j * 1.4 * t / 5, s]; }, { cast: 1, flip: sd > 0 });
     const p = new Pile(), y0 = ground(r.s + .1, 0) - .3, y1 = ground(r.s, 0) + .02, q = (u, y) => pos(r.s, u).setY(y); for (let i = 0; i < 6; i++) { const a = r.u - r.w + i / 3 * r.w, b = a + r.w / 3; p.quad(q(b, y0), q(a, y0), q(a, y1), q(b, y1), [.8, .85, .95], [0, 0, 1, 0, 1, 2, 0, 2]); } add(g, p.geo(), snow, { cast: 1 });
   }
-  { // 멀리 선 산
-    const S = 7200, n = 360, mg = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = mg.attributes.position, uv = mg.attributes.uv, mid = pos(430, 0);
-    const H = (x, z) => { x = (x / 3000 % 1 + 1) % 1 * 256; z = (z / 3000 % 1 + 1) % 1 * 256; const i = x | 0, j = z | 0, f = x - i, e = z - j, q = (a, b) => alps[(b & 255) * 256 + (a & 255)] / 65535; return mix(mix(q(i, j), q(i + 1, j), f), mix(q(i, j + 1), q(i + 1, j + 1), f), e); };
-    for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), d = Math.hypot(x, z * .85); a.setY(i, mid.y - 330 + H(x, z) * (110 + 640 * ss(420, 1900, d)) - 140 * (1 - ss(150, 700, d))); uv.setXY(i, x / 3000, -z / 3000); } mg.computeVertexNormals();
-    const am = new THREE.MeshStandardMaterial({ map: T.rock_c, normalMap: T.alps_n, normalScale: new THREE.Vector2(1.1, 1.1), roughness: .95, envMapIntensity: .5 });
-    // 가파른 곳은 바위가 드러나고 눈은 눕는 곳에만 쌓인다
-    am.customProgramCacheKey = () => 'alps'; am.onBeforeCompile = q => { q.fragmentShader = q.fragmentShader.replace('#include <map_fragment>', '').replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      {vec3 r1=texture2D(map,vMapUv*vec2(37.,23.)).rgb,r2=texture2D(map,vMapUv.yx*7.3+.2).rgb;float q=dot(r1+r2,vec3(.333))*1.26,ny=dot(normal,(viewMatrix*vec4(0.,1.,0.,0.)).xyz),sn=smoothstep(.3,.52,ny+(q-1.)*.5);diffuseColor.rgb=mix(r1*r2*vec3(1.1,1.02,1.)+.02,vec3(.8,.84,.9),sn);}`); };
-    const m = add(g, mg, am, { rec: false }); m.position.set(mid.x, 0, mid.z); m.updateMatrix();
+  { // 멀리 선 산: 진짜 알프스의 높낮이
+    const mid = pos(430, 0), near = nearOf(-50, 900), low = base(880) - 60;
+    await k.peaks(g, { at: mid, ox: 6400, oz: 2300, TL: 8600, r: [60, 640, 9000], k: .0078, rock: [.84, 1, 1.62], top: [.86, .9, .97], line: [.6, .76], hi: [mid.y + 100, .00012], amp: (x, z) => ss(300, 1300, near(x, z)), y: (x, z, h) => low - 170 + h * 110 + Math.pow(h, 1.7) * 1320 * ss(600, 3900, near(x, z)) });
   }
   const poles = [], nets = new Pile(), crowd = [];
   for (let s = 24; s < Z.t1 - 12; s += 8) for (const e of [-1, 1]) poles.push({ s, p: pos(s, e * 9.1).setY(prof(s, e * 9.1) + .9), rz: rr(-.05, .05), c: (s / 8 | 0) % 2 ? [.95, .16, .05] : [.04, .22, .8] });
@@ -82,7 +78,7 @@ async function snowHill(k, g, alps, rr, R) {
   const st = [], wood = [], capRock = tri({ c: T.rock_c, n: T.rock_n, k: .2, bump: 1.2, cap: [.8, .84, .9, .6] });
   for (let i = 0; i < 120; i++) { const s = rr(10, 860), u = (R() < .5 ? -1 : 1) * rr(17, 70), q = rr(.8, 3.6); st.push({ s, p: pos(s, u).setY(prof(s, u) - q * .25), k: q, c: [.5, .47, .46] }); } boulders(g, st, capRock);
   // 눈 쌓인 전나무: 무리 지어 서고 길에서 멀수록 빽빽하다. 리프트 줄 밑은 비워 둔다
-  for (let i = 0; i < 620; i++) { const s = rr(-30, 872), a = 15 + Math.pow(R(), .8) * 100, u = (R() < .5 ? -1 : 1) * a; if (Math.abs(u - 27) < 6.5 || R() > ss(-.35, .5, ns(s * .021 + 3, u * .03)) * ss(8, 40, a) + .06) continue; const h = rr(5, 13) * mix(.6, 1, ss(14, 40, a)); wood.push({ s: Math.max(0, s), p: pos(Math.max(0, s), u).setY(prof(Math.max(0, s), u) - .15), h, c: [2.3, 2.5, 3.1] }); } await trees(g, 'fir', wood);
+  for (let i = 0; i < 620; i++) { const s = rr(-30, 872), a = 15 + Math.pow(R(), .8) * 100, u = (R() < .5 ? -1 : 1) * a; if (Math.abs(u - 27) < 6.5 || R() > ss(-.35, .5, ns(s * .021 + 3, u * .03)) * ss(8, 40, a) + .06) continue; const h = rr(5, 13) * mix(.6, 1, ss(14, 40, a)); wood.push({ s: Math.max(0, s), p: pos(Math.max(0, s), u).setY(prof(Math.max(0, s), u) - .15), h, low: R() < .8 ? 1 : 0, c: k.shade([1.2, 1.4, 1.45], rr(.75, 1.15)) }); } await trees(g, 'fir', wood);
   const lift = new Pile(), grey = [.25, .28, .3], at = s => frameAt(s, 27, 13.4, 1); // 리프트
   for (let s = 30; s < 840; s += 90) { const F = at(s); lift.tube(pos(s, 27).setY(prof(s, 27) - 2), F.P(0, .1, 0), .32, .24, grey); lift.box(F, -.2, .2, 0, .3, -2.6, 2.6, grey); for (const e of [-2.4, 2.4]) lift.tube(F.P(0, .2, e), at(Math.min(840, s + 90)).P(0, .2, e), .035, .035, [.05, .05, .06], 4); for (let j = 12; j < 90; j += 26) { const f = at(s + j); for (const e of [-2.4, 2.4]) { lift.tube(f.P(0, .1, e), f.P(0, -2.4, e), .03, .03, [.1, .1, .1], 4); lift.box(f, -.7, .7, -2.5, -2.4, e - .3, e + .3, [.5, .1, .05]); lift.box(f, -.7, .7, -2.5, -1.7, e + .25, e + .3, [.5, .1, .05]); } } }
   add(g, lift.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 }));
@@ -90,7 +86,7 @@ async function snowHill(k, g, alps, rr, R) {
   portal(g, Z.t1 - 2, (h, q) => h > .12 + .2 * ns(h * 9, q * 2.3) ? [2.2, 2.3, 2.5] : [.75, .74, .78], 9);
 }
 
-function cliff(k, g, rr, R) {
+async function cliff(k, g, rr, R) {
   const { T, add, tri, ribbon, boulders, bushes, verge, portal, bill, time } = k, mists = [], rock2 = tri({ c: T.cliff_c, n: T.cliff_n, k: .085, bump: 1.4, side: THREE.DoubleSide }), rock = tri({ c: T.cliff_c, n: T.cliff_n, k: .3, bump: 1.2 });
   const A = 30, B = 15, D = 22, s0 = Z.t1e - 4, s1 = Z.t2 + 2, fallK = s => Math.exp(-(((s - Z.fall) / 26) ** 2)), dark = s => ss(Z.crack - 3, Z.crack + 5, s) * (1 - ss(Z.cracke - 9, Z.cracke + 1, s));
   const red = (s, h) => { // 붉은 사암: 지층 띠, 검은 물때, 이끼
@@ -125,10 +121,8 @@ function cliff(k, g, rr, R) {
   const c = pos(1330, 170), mx = new THREE.PlaneGeometry(5200, 5200, 150, 150).rotateX(-Math.PI / 2), a = mx.attributes.position, uv = mx.attributes.uv, col = new Float32Array(a.count * 3), y0 = base(1400) - 200;
   for (let i = 0; i < a.count; i++) { const x = a.getX(i), z = a.getZ(i), d = Math.hypot(x, z), w = .8 + fbm(x * .004 + 9, z * .004, 3) * .9; a.setY(i, fbm(x * .0022, z * .0022, 5) * mix(60, 150, ss(200, 1600, d)) - 15); uv.setXY(i, x / 210, z / 210); col.set([w * .8, w * .72, w * .5], i * 3); } mx.setAttribute('color', new THREE.BufferAttribute(col, 3)); mx.computeVertexNormals();
   const wood = { c: T.wood_c, n: T.wood_n }, jm = add(g, mx, tri({ c: T.cliff_c, n: T.cliff_n, k: .02, bump: 1.7, top: { ...wood, k: 1 / 85, tint: [.95, 1.05, .8] } }), { rec: false }); jm.position.set(c.x, y0, c.z); jm.updateMatrix();
-  const away = pos(1500, 0).sub(pos(1000, 0)).setY(0).normalize(), sd = v(-away.z, 0, away.x), big = tri({ c: T.cliff_c, n: T.cliff_n, k: .008, bump: 1.3, top: { ...wood, k: 1 / 85, tint: [.95, 1.05, .8] } });
-  for (const [f, r, w, h] of [[900, 500, 260, 330], [1500, 150, 420, 420], [1250, 1000, 330, 360], [300, 1300, 420, 380], [1900, 1300, 500, 470], [-500, 1500, 480, 420]]) { // 탁자 산
-    const o = c.clone().addScaledVector(away, f).addScaledVector(sd, r).setY(y0 - 25), n = 72, m = 18, P = [], C = [], I = []; for (let j = 0; j <= m; j++) for (let i = 0; i <= n; i++) { const a = i / n * 6.2832, t = j / m, q = 1 + fbm(Math.cos(a) * 2.2 + w, Math.sin(a) * 2.2, 4) * .75, cap = j > m - 3, y = cap ? h + (j - m + 2) * 4 : h * Math.pow(t / ((m - 3) / m), .9), talus = Math.pow(1 - Math.min(1, t * 1.15), 2.2) * .75, x = w * q * (cap ? [1, .6, 0][j - m + 2] : 1 + talus + Math.abs(ns(t * 9, w)) * .035 + fbm(Math.cos(a) * 9, Math.sin(a) * 9 + t * 2, 3) * .07), s = ns(t * 14, w) * .5 + .5; P.push(o.x + Math.cos(a) * x, o.y + y, o.z + Math.sin(a) * x); C.push(...(cap || talus > .22 ? [.42, .62, .2] : [mix(.9, 1.2, s), mix(.6, .92, s), mix(.44, .74, s)])); if (j < m && i < n) { const q = j * (n + 1) + i; I.push(q, q + n + 1, q + 1, q + 1, q + n + 1, q + n + 2); } }
-    const b = new THREE.BufferGeometry(); b.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); b.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); b.setIndex(I); b.computeVertexNormals(); add(g, b, big, { rec: false });
-  }
+  // 골짜기를 둘러싼 붉은 바위산: 가파른 곳은 바위, 눕는 곳은 숲
+  const near = nearOf(Z.t1e - 40, Z.t2 + 60);
+  await k.peaks(g, { at: c, ox: 1500, oz: 5200, TL: 6800, r: [2, 640, 8000], tex: T.cliff_c, k: .0072, rock: [.8, .56, .43], top: [.07, .092, .034], line: [.44, .7], bump: .9, amp: (x, z) => .4 + .6 * ss(300, 1500, near(x, z)), y: (x, z, h) => y0 - 70 + Math.pow(h, 1.5) * 980 * ss(330, 1900, near(x, z)) });
   portal(g, Z.t2 - 2, (h, q) => red(Z.t2 + q * 9, 8 + h * 45), 9, { mat: rock2, down: 170 });
 }

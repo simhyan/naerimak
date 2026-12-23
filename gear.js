@@ -55,7 +55,8 @@ export function gearMat(slots, o = {}) { // slots: [자전거, 윗옷, 헬멧, �
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 1, roughness: 1, envMapIntensity: 1, ...(o.mat || {}) }), U = m.userData.u = { uC: { value: [new THREE.Color(1, 1, 1), ...slots] }, uD: GRIME, tA: { value: words() }, uCut: o.cut || { value: 0 }, uNo: { value: o.no || 0 }, ...(o.u || {}) };
   m.customProgramCacheKey = () => 'gear' + (o.key || ''); m.onBeforeCompile = s => { Object.assign(s.uniforms, U);
     s.vertexShader = `attribute vec4 mr;attribute vec2 as,duv;varying vec4 vMr;varying vec3 vLp;varying vec2 vAs,vDu;${o.vhead || ''}\n` + s.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>\nvMr=mr*vec4(1./255.,1./255.,1.,1./255.);vLp=position;vAs=as*vec2(1./254.,1.);vDu=duv;${o.vert || ''}`);
-    s.fragmentShader = `uniform vec3 uC[6];uniform vec3 uD;uniform sampler2D tA;uniform float uCut,uNo;varying vec4 vMr;varying vec3 vLp;varying vec2 vAs,vDu;float gK,gDust,gRough,gMetal;\n${NOISE}\n${PAINT}\n${o.head || ''}\n` + s.fragmentShader
+    s.fragmentShader = `#define SUN_K smoothstep(-.02,gK>5.&&gK<9.?.36:.16,dot(normal,directLight.direction))
+uniform vec3 uC[6];uniform vec3 uD;uniform sampler2D tA;uniform float uCut,uNo;varying vec4 vMr;varying vec3 vLp;varying vec2 vAs,vDu;float gK,gDust,gRough,gMetal;\n${NOISE}\n${PAINT}\n${o.head || ''}\n` + s.fragmentShader
       .replace('#include <map_fragment>', `gK=floor(vMr.z+.5);int sl=int(vAs.y+.5);gRough=vMr.y;gMetal=vMr.x;float ndv=clamp(dot(normalize(vNormal),normalize(vViewPosition)),0.,1.);${o.cutc || ''}
         if(gK==5.){float q=texture2D(tA,vDu).r;if(q<.45)discard;}
         if(gK==4.){float r=length(vLp.yz),a=atan(vLp.z,vLp.y)*36./6.2831853;float i=floor(a);vec2 q=vec2((fract(a)-.5)*r*.1745,r-.0878-.0042*mod(i,2.)-.0012);if(length(q)<.0029)discard;}`)

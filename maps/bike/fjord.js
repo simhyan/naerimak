@@ -9,7 +9,7 @@ const P1 = 880, P2 = 1500; // 고개 → 능선 → 마을
 const OPEN = [[935, 1465]]; // 오른쪽 낭떠러지
 const win = (L, s, e = 7) => { let k = 0; for (const [a, b] of L) k = Math.max(k, ss(a - e, a + e, s) * (1 - ss(b - e, b + e, s))); return k; };
 const w0 = s => 1 - ss(P1 - 40, P1 + 20, s), w2 = s => ss(P2 - 30, P2 + 30, s), w1 = s => (1 - w0(s)) * (1 - w2(s)), oR = s => win(OPEN, s), oF = s => win(OPEN, s, 45);
-const LOOK = o => ({ top: C(.05, .15, .4), mid: C(.27, .44, .7), hor: C(.84, .86, .9), fog: C(.6, .69, .82), fd: .00024, fh: .0014, glow: .8, hs: C(.58, .71, .95), hg: C(.4, .42, .34), hi: 1, sun: C(1, .92, .79), si: 4.3, cloud: .35, star: 0, ex: .8, env: .75, ...o });
+const LOOK = o => ({ top: C(.05, .15, .4), mid: C(.27, .44, .7), hor: C(.84, .86, .9), fog: C(.6, .69, .82), fd: .00024, fh: .0014, glow: .8, hs: C(.58, .71, .95), hg: C(.4, .42, .34), hi: 1, sun: C(1, .92, .79), si: 4.3, cloud: .35, star: 0, ex: .84, env: .75, amb: .62, ...o });
 export const def = {
   id: 'fjord', L: 2700, finish: 2580, sun: sunAt(112, 50), Z: {}, rocks: false,
   turn: [[40, 0], [115, .85], [190, -.95], [265, .94], [335, -.85], [420, .95], [480, -.68], [560, .85], [640, -.95], [720, .77], [800, -.51], [880, 0], [960, .26], [1040, -.34], [1120, .31], [1210, -.27], [1300, .34], [1400, -.26], [1500, 0], [1560, .59], [1625, -.71], [1700, .51], [1790, -.54], [1880, .44], [1980, -.61], [2080, .51], [2180, -.44], [2280, .34], [2380, -.37], [2460, 0], [9999, 0]],
@@ -110,14 +110,14 @@ export async function build(k, scene, tick) {
   // 제설차가 밀어 놓은 눈 둑: 길을 따라 이어지며 높낮이가 들쭉날쭉하다
   const snowM = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 3.1, 1 / 3.1), bump: 1.1, rough: .8, env: .5, spark: 1 });
   for (const e of [-1, 1]) ribbon(G[0], snowM, 60, 640, .8, 9, (s, j) => {
-    const x = [-.25, .1, .45, .85, 1.3, 1.8, 2.4, 3.1, 3.9][e < 0 ? 8 - j : j], H = (.28 + .75 * (fbm(s * .05 + e * 5, 2, 3) * .5 + .5)) * ss(640, 330, s) - .22 * ss(300, 620, s), f = Math.sin(Math.PI * clamp((x + .3) / 4.2, 0, 1) ** .62), u = uOf(s, e, x - .35), b = (e < 0 ? leftY : rightY)(s, Math.max(0, x - .35)), y = b - .12 + H * f * (1 + .35 * fbm(s * .6, x * 1.4 + e, 3)), g = clamp(1 - .3 * ss(.9, -.2, x) * (ns(s * .9, 4) * .5 + .5), .6, 1);
-    return [u, y, g, g * .985, g * .96]; }, { cast: 1 });
+    const x = [-.25, .1, .45, .85, 1.3, 1.8, 2.4, 3.1, 3.9][e < 0 ? 8 - j : j], H = (.28 + .75 * (fbm(s * .05 + e * 5, 2, 3) * .5 + .5)) * ss(640, 330, s) - .22 * ss(300, 620, s) - 1.1 * ss(200, 460, s) * ss(.1, -.12, fbm(s * .021 + e * 4, 1, 2)), f = Math.sin(Math.PI * clamp((x + .3) / 4.2, 0, 1) ** .62), u = uOf(s, e, x - .35), b = (e < 0 ? leftY : rightY)(s, Math.max(0, x - .35)), y = b - .12 + H * f * (1 + .35 * fbm(s * .6, x * 1.4 + e, 3)), g = .86 + .14 * ns(s * .35, x * .8), w = .72 * ss(1.5, -.1, x + ns(s * .7, 4) * .7) + .16 * ss(.1, .5, ns(s * .22, x * .5 + 9)); // 길 쪽은 튄 흙으로 지저분하다
+    return [u, y, mix(.84, .4, w) * g, mix(.87, .36, w) * g, mix(.93, .32, w) * g]; }, { cast: 1 });
   // 나무: 고개는 눈 얹힌 전나무, 아래로 갈수록 자작나무가 섞인다
-  for (let i = 0; i < 4200; i++) {
+  for (let i = 0; i < 6400; i++) {
     const s = rr(10, F + 40), e = R() < .5 ? -1 : 1, d = w1(s); if (d > .5 && R() < .85) continue; if (e > 0 && oR(s) > .2) continue;
-    const a = far(s, e, R() < .25 ? rr(3.5, 16) : rr(12, 170)), y = gy(s, e, a); if (R() > ss(-.16, .2, fbm(s * .011 + 3, e * a * .016, 3)) * .9 + .1) continue; // 숲은 무리 지어 난다
+    const a = far(s, e, R() < .25 ? rr(3.5, 16) : rr(12, 170)), y = gy(s, e, a); if (R() > ss(-.14, .1, fbm(s * .011 + 3, e * a * .016, 3)) * .96 + .04) continue; // 숲은 무리 지어 난다
     if (y < SEA + 2) continue; if (s > P2 && a < 18) continue;
-    const sq = snowQ(s, a, y), h = (4 + 11 * Math.pow(R(), 1.4)) * (1 + a / 400) * mix(.7, 1, ss(200, 900, s)), t = { s, p: pos(s, uOf(s, e, a)).setY(y - .15), h, c: k.shade([mix(1.4, 2.3, sq), mix(1.55, 2.5, sq), mix(1.15, 3.1, sq)], rr(.75, 1.15)) };
+    const sq = snowQ(s, a, y), h = (3.4 + 9.5 * Math.pow(R(), 1.5)) * (1 + a / 400) * mix(.7, 1, ss(200, 900, s)), t = { s, low: R() < .86 ? 1 : 0, p: pos(s, uOf(s, e, a)).setY(y - .15), h, c: k.shade([mix(1.4, 2.3, sq), mix(1.55, 2.5, sq), mix(1.15, 3.1, sq)], rr(.75, 1.15)) };
     if (sq < .3 && R() < .3) birch[grp(s)].push({ ...t, h: h * .62, row: 1, c: k.shade([1.05, 1.1, .8], rr(.75, 1.1)) }); else pines[grp(s)].push(t);
   }
   for (const i of [0, 1, 2]) { await trees(G[i], 'fir', pines[i]); await trees(G[i], 'leaf', birch[i]); } tick();

@@ -57,7 +57,7 @@ export function makeRider(G, look, mine) {
     turner.rotation.set(0, -st, 0); yq.setFromAxisAngle(UP, -st); reset();
     const hip = v(-ln * .12, 1.06 - cr * .17, -.4 - cr * .1); turn('Pelvis', X, .62 + cr * .16); man.position.add(hip.clone().sub(loc('Pelvis'))); g.updateMatrixWorld(true); turn('Spine', X, .22 + cr * .1); turn('Spine1', X, .14); turn('Spine2', X, .05); turn('Spine1', v(0, 0, 1), ln * .12); turn('Neck', X, -.35 - cr * .12); turn('Head', X, -.5 - cr * .15); turn('Head', UP, -st * .7);
     for (const [s, e] of [['L', 1], ['R', -1]]) {
-      reach(s + '_UpperArm', s + '_Forearm', s + '_Hand', AL, body.worldToLocal(turner.localToWorld(v(e * .317, .130, -.056))), v(e * .95, -.28, -.42)); face(s + '_Hand', q1.copy(yq).multiply(HQ[s]).clone());
+      reach(s + '_UpperArm', s + '_Forearm', s + '_Hand', AL, body.worldToLocal(turner.localToWorld(v(e * .317, .130, -.056))), v(e * .74, -.66, -.30)); face(s + '_Hand', q1.copy(yq).multiply(HQ[s]).clone());
       reach(s + '_Thigh', s + '_Calf', s + '_Foot', LL, v(e * .145, BB.y + .115, BB.z + (e < 0 ? .17 : -.17) - .075), v(e * .55, .1, 1)); face(s + '_Foot', FQ[s]);
     }
     g.updateMatrixWorld(true);

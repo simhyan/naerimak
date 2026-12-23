@@ -39,8 +39,8 @@ export const def = {
   warm: [40, 300, 600, 900, 1092, 1370, 1700, 2000, 2290],
 };
 { // 구간: 밀림 / 다리(나무판 소리) / 절벽 골짜기
-  const J = { top: C(.2, .31, .36), mid: C(.4, .48, .45), hor: C(.62, .65, .55), fog: C(.44, .5, .42), fd: .0034, fh: .012, glow: .9, hs: C(.62, .72, .62), hg: C(.28, .24, .14), hi: 1.35, sun: C(1, .84, .58), si: 3.6, cloud: .35, star: 0, ex: .86, env: .55 };
-  const G = { top: C(.22, .42, .55), mid: C(.48, .64, .68), hor: C(.72, .8, .76), fog: C(.56, .66, .64), fd: .0011, fh: .004, glow: .8, hs: C(.64, .75, .74), hg: C(.3, .27, .17), hi: 1.3, sun: C(1, .86, .62), si: 3.5, cloud: .45, star: 0, ex: .82, env: .6 };
+  const J = { top: C(.2, .31, .36), mid: C(.4, .48, .45), hor: C(.62, .65, .55), fog: C(.44, .5, .42), fd: .0034, fh: .012, glow: .9, hs: C(.62, .72, .62), hg: C(.28, .24, .14), hi: 1.35, sun: C(1, .84, .58), si: 3.6, cloud: .35, star: 0, ex: 1, env: .6, amb: .85 };
+  const G = { top: C(.22, .42, .55), mid: C(.48, .64, .68), hor: C(.72, .8, .76), fog: C(.56, .66, .64), fd: .0011, fh: .004, glow: .8, hs: C(.64, .75, .74), hg: C(.3, .27, .17), hi: 1.3, sun: C(1, .86, .62), si: 3.5, cloud: .45, star: 0, ex: .92, env: .65, amb: .75 };
   const dirt = { dust: [.42, .3, .19], da: .36, rate: 22, bob: 1, snd: 1, amb: .08 }, wood = { dust: [.45, .4, .32], da: .14, rate: 8, bob: 1.12, snd: 3, amb: .1 };
   const [b1, b2] = BR.map(([c, h]) => [c - h - 4, c + h + 4]);
   def.parts.push(
@@ -85,8 +85,9 @@ export async function build(k, scene, tick) {
 
   // 재질
   const soil = tri({ c: T.soil_c, n: T.soil_n, k: .37, bump: 1.5, hue: .8 });
-  const mud = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 3, 1 / 3), bump: 1.5, wet: 1, env: .3 });
-  const bark = tri({ c: T.bark_c, n: T.bark_n, k: .62, bump: 1.5, hue: .9, cap: [.06, .08, .022, .78] });
+  const mud = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 3, 1 / 3), bump: 1.15, wet: 1, env: .3 });
+  const bark = tri({ c: T.bark_c, n: T.bark_n, k: .62, bump: 1.5, hue: .9, cap: [.06, .08, .022, .78, .3] }), logM = flat({ c: T.bark_c, n: T.bark_n, rep: new THREE.Vector2(1 / 1.3, 1 / 1.3), bump: 1.7 });
+  const mossy = (b, w) => (i, a, ny) => { const m = ss(.35, .95, ny + ns(i * .9 + w, a * 1.3) * .6 + ns(i * 2.7, a * 2.6 + w) * .35), q = .82 + .36 * hash(i, a, w); return [0, 1, 2].map(j => mix(b[j], [.44, .62, .24][j], m) * q * (ny < -.3 ? .6 : 1)); };
   const stoneW = tri({ c: T.lime_c, n: T.lime_n, k: .085, bump: 1.5, hue: .9, side: THREE.DoubleSide, cap: [.09, .12, .035, .62] }), stoneM = tri({ c: T.rock_c, n: T.rock_n, k: .36, bump: 1.3, hue: .8, cap: [.075, .1, .028, .5] });
   const plank = flat({ c: T.plank_c, n: T.plank_n, rep: new THREE.Vector2(1 / 2.4, 1 / 2.4), bump: 1.4 });
   tick();
@@ -94,7 +95,7 @@ export async function build(k, scene, tick) {
   // 땅: 왼쪽 둑 - 길 밑 - 오른쪽 둑
   const DL = [70, 46, 30, 20, 13, 8.5, 5.6, 3.7, 2.3, 1.3, .6, .05], cols = [];
   for (const d of DL) cols.push(s => left(s) - d); for (const q of [.25, .5, .75]) cols.push(s => mix(left(s), right(s), q)); for (let i = DL.length - 1; i >= 0; i--) { const d = DL[i]; cols.push(s => right(s) + d); }
-  const soilCol = (s, u) => { const l = left(s), r = right(s), d = u < l ? l - u : u > r ? u - r : 0, n = fbm(s * .05, u * .08, 3), m = 1 - ss(.4, 3.5, d), w = (.72 + n * .35) * (1 - .25 * og(s) * (u > r ? 1 : 0)); return [mix(1.15, 2.1, m) * w, mix(1.25, 1.55, m) * w, mix(1.1, 1.5, m) * w]; };
+  const soilCol = (s, u) => { const l = left(s), r = right(s), d = u < l ? l - u : u > r ? u - r : 0, n = fbm(s * .05, u * .08, 3), m = 1 - ss(.4, 3.5, d), w = (.72 + n * .35) * (1 - .25 * og(s) * (u > r ? 1 : 0)); const g = ss(-.12, .3, fbm(s * .11 + 3, u * .17, 3)); return [mix(mix(1.85, .95, g), 2.1, m) * w, mix(mix(1.3, 1.3, g), 1.55, m) * w, mix(mix(1.6, 1, g), 1.5, m) * w]; };
   span(0, LL, (g, a, b) => ribbon(g, soil, a, b, 1, cols.length, (s, j) => { const u = cols[j](s), y = TY(s, u), c = soilCol(s, u), dk = 1 - .45 * ss(4, 25, rav(s, u)); return [u, y, c[0] * dk, c[1] * dk, c[2] * dk]; }));
   tick();
   // 젖은 황토길 (다리 위는 빼고)
@@ -111,7 +112,7 @@ export async function build(k, scene, tick) {
   tick();
 
   // 나무: 줄기·판뿌리·가지·덩굴은 관으로, 잎은 카드로
-  const piles = [], pile = s => piles[clamp(Math.floor(s / 100), 0, 99)] ||= { s, bark: new Pile() }, leaves = [], bu = [], stones = [], back = [], vine = [], palms = [], broad = [], UPV = v(0, 1, 0);
+  const piles = [], pile = s => piles[clamp(Math.floor(s / 100), 0, 99)] ||= { s, bark: new Pile(), log: new Pile() }, leaves = [], bu = [], stones = [], back = [], vine = [], palms = [], broad = [], UPV = v(0, 1, 0);
   const GREEN = [[1.05, 1.15, .95], [1.3, 1.2, .8], [.8, .98, .85]], shade = (c, q) => c.map(x => x * q);
   // 잎 뭉치: C는 나무 머리 가운데, Rr은 그 반지름. 안쪽 잎은 어둡고 겉의 잎은 밝다
   const leaf = (s, p, kk, horiz, C, Rr, c) => { const n = p.clone().sub(C), d = clamp(n.length() / Rr, 0, 1.2); n.multiplyScalar(1 / (n.length() + .01)).add(v(rr(-.3, .3), .55, rr(-.3, .3))).normalize(); leaves.push({ s, p, n, rx: horiz ? -1.57 + rr(-.6, .6) : rr(-1.2, 1.2), ry: rr(0, 6.28), rz: rr(0, 6.28), k: kk, c: shade(c, mix(.38, 1.15, d) * rr(.85, 1.12)) }); };
@@ -126,8 +127,13 @@ export async function build(k, scene, tick) {
     tips.push(top.clone().add(v(0, 1.2, 0))); const C = at(H * .9), Rr = 5.6;
     for (const t of tips) for (let i = 0; i < (near ? 5 : 3); i++) leaf(s, t.clone().add(v(rr(-2.2, 2.2), rr(-1, 1.5), rr(-2.2, 2.2))), rr(2.4, 4.2), R() < .5, C, Rr, lc);
     if (near) for (let i = 0, n = R() * 3 | 0; i < n; i++) { const c = at(H * rr(.3, .6)).add(v(rr(-1.3, 1.3), 0, rr(-1.3, 1.3))); for (let j = 0; j < 4; j++) leaf(s, c.clone().add(v(rr(-1, 1), rr(-.7, .7), rr(-1, 1))), rr(1.3, 2.4), 0, c, 1.4, lc); }
+    if (near) for (let i = 0, n = R() < .6 ? 2 : 1; i < n; i++) {
+      const w = K.dirR(s).multiplyScalar(side), f = at(H * rr(.4, .66)), L = rr(4.5, 9), t = f.clone().addScaledVector(w, L).add(K.dirF(s).multiplyScalar(rr(-3, 3))).add(v(0, rr(.5, 2.6), 0)), m = f.clone().lerp(t, .5).add(v(0, rr(.3, 1.1), 0)); if (t.y < ground(s, 0) + 7.5) continue;
+      P.limb([f, m, t], 6, j => r * [.34, .22, .06][j], tone); const C2 = t.clone().lerp(f, .3).add(v(0, -2.4, 0));
+      for (let j = 0; j < 9; j++) { const q = rr(.3, 1.1), c = q < .5 ? f.clone().lerp(m, q * 2) : m.clone().lerp(t, q * 2 - 1); leaf(s, c.add(v(rr(-1.6, 1.6), rr(-.5, .8), rr(-1.6, 1.6))), rr(1.6, 2.9), R() < .7, C2, 3.4, lc); }
+    }
     if (near && R() < .55) { const t = pick(tips), g0 = ground(s, 0), e = t.clone(); e.y = Math.max(g0 + rr(6, 11), t.y - rr(7, 16)); const m = t.clone().lerp(e, .5).add(v(rr(-.6, .6), 0, rr(-.6, .6))); P.limb([t, m, e], 4, () => .035, [.9, 1, .6]); }
-    if (near && R() < .3) { const w = K.dirR(s).multiplyScalar(side), h = rr(3, 7); vine.push({ s, p: o.clone().addScaledVector(w, r * 1.5), n: w, k: r * 3.2, h, up: 1, c: [1.1, 1.2, .9] }); }
+    if (near && R() < .3) { const w = K.dirR(s).multiplyScalar(side), h = rr(3, 7); vine.push({ s, p: o.clone().addScaledVector(w, r * 1.5), n: w, k: r * 4.4, h, up: 1, at, rc: h => r * (1 - .62 * h / H) * (1 + Math.exp(-h / (.7 + r * 1.2)) * (.2 + fl * .3)), c: [1.15, 1.15, .95] }); }
     if (near) for (let i = 0; i < 3; i++) { const S = s + rr(-1.8, 1.8), U = u + rr(-1.8, 1.8); if (U > left(S) - .5 && U < right(S) + .5) continue; bu.push({ s: S, p: pos(S, U).setY(TY(S, U)), ry: rr(0, 6), k: rr(.8, 1.7), q: pick([5, 5, 2, 0]), c: shade(pick(GREEN), rr(.75, 1.05)) }); }
   };
   const noTree = (s, u) => { if (BR.some(([c, h]) => Math.abs(s - c) < h + 9)) return true; if (u > 0 && og(s) > .2) return true; if (u < 0 && wallH(s) > 4) return true; return false; };
@@ -142,20 +148,20 @@ export async function build(k, scene, tick) {
   // 머리 위 잎 지붕: 골짜기·다리 위와 결승 빈터는 열어 둔다
   for (let s = 20; s < LL; s += 1.7) {
     const op = Math.max(og(s) > .05 || wallH(s) > 3 ? 1 : 0, BR.some(([c, h]) => Math.abs(s - c) < h + 2) ? .8 : 0, fin(s) * .7, s < 70 ? .6 : 0);
-    for (let i = 0; i < 4; i++) { if (R() < op) continue; const u = rr(left(s) - 4, right(s) + 4), h = rr(9, 19); { const p = pos(s, u).setY(ground(s, 0) + h); leaf(s, p, rr(3, 5.2), 1, p.clone().add(v(0, -2, 0)), 2.2, pick(GREEN)); } }
+    for (let i = 0; i < 3; i++) { if (R() < op) continue; const u = rr(left(s) - 5, right(s) + 5), h = rr(14, 23); { const p = pos(s, u).setY(ground(s, 0) + h); leaf(s, p, rr(3, 5.2), 1, p.clone().add(v(0, -2, 0)), 2.2, pick(GREEN)); } }
   }
   // 뒤쪽 숲: 둑 위로 빽빽하게 이어지는 나무들
-  for (let s = 0; s < LL; s += 1.5) for (const e of [-1, 1]) { const d = rr(7, 62), S = s + rr(0, 1.5), u = e < 0 ? left(S) - d : right(S) + d; if (noTree(S, u) || fin(S) > .3 && d < 16) continue; back.push({ s: S, p: pos(S, u).setY(TY(S, u) - .4), h: rr(8, 21), row: R() < .45 ? 0 : 1, c: shade(pick([[1.5, 1.6, 1.2], [1.25, 1.5, 1.1], [1.8, 1.65, 1.05]]), rr(.8, 1.15)) }); }
+  for (let s = 0; s < LL; s += 1.5) for (const e of [-1, 1]) { const d = rr(7, 62), S = s + rr(0, 1.5), u = e < 0 ? left(S) - d : right(S) + d; if (noTree(S, u) || fin(S) > .3 && d < 16) continue; back.push({ s: S, p: pos(S, u).setY(TY(S, u) - .4), h: rr(8, 21), row: R() < .6 ? 0 : 1, c: shade(pick([[1.15, 1.35, .9], [.95, 1.25, .85], [1.4, 1.4, .8]]), rr(.75, 1.15)) }); }
   // 야자와 바나나처럼 잎이 큰 것
-  for (let s = 8; s < LL; s += rr(4, 11)) { const e = R() < .5 ? -1 : 1, d = rr(1.3, 8), u = e < 0 ? left(s) - d : right(s) + d; if (noTree(s, u) || fin(s) > .3) continue; const o = pos(s, u).setY(TY(s, u) - .1), c = shade([1, 1, 1], rr(.8, 1.2));
+  for (let s = 8; s < LL; s += rr(2.4, 7)) { const e = R() < .5 ? -1 : 1, d = rr(1.3, 8), u = e < 0 ? left(s) - d : right(s) + d; if (noTree(s, u) || fin(s) > .3) continue; const o = pos(s, u).setY(TY(s, u) - .1), c = shade([1, 1, 1], rr(.8, 1.2));
     if (R() < .45) { const h = rr(2.5, 9), ln = v(rr(-.8, .8), 0, rr(-.8, .8)), at = t => o.clone().add(v(ln.x * t * t, h * t, ln.z * t * t)); pile(s).bark.limb([0, .06, .3, .65, 1].map(at), 9, i => [.24, .15, .12, .105, .12][i], [1.5, 1.35, 1.1]); palms.push({ s, p: at(1), k: rr(2.2, 3.4), n: 13, w: .2, e0: 1.15, e1: 1.9, ry: rr(0, 6), c }); }
     else if (R() < .5) palms.push({ s, p: o, k: rr(1.5, 2.6), n: 9, w: .21, e0: 1.35, e1: 1.5, ry: rr(0, 6), c });
     else { pile(s).bark.limb([o, o.clone().add(v(0, .5, 0)), o.clone().add(v(0, 1.1, 0))], 7, i => [.13, .1, .07][i], [.9, 1.05, .6]); broad.push({ s, p: o.clone().add(v(0, .8, 0)), k: rr(1.7, 2.9), n: 7, w: .15, e0: 1.45, e1: 1.5, ry: rr(0, 6), c }); } }
   // 덤불과 풀
-  for (let s = 2; s < LL; s += rr(.6, 1.2)) for (const e of [-1, 1]) {
+  for (let s = 2; s < LL; s += rr(.3, .62)) for (const e of [-1, 1]) {
     if (bridgeAt(s) || (e > 0 && og(s) > .3 && R() < .85)) continue;
-    const far = R() < .35, d = far ? rr(3, 26) : rr(.25, 3), u = e < 0 ? left(s) - d : right(s) + d; if (s > FIN - 100 && d < 1.2) continue;
-    const q = far ? pick([0, 2, 2, 5]) : pick([5, 5, 5, 2, 0, 3]), kk = far ? rr(1.4, 3) : q === 5 ? rr(.7, 1.3) : rr(.6, 1.4);
+    const far = R() < .42, d = far ? rr(2.6, 24) : rr(.25, 2.8), u = e < 0 ? left(s) - d : right(s) + d; if (s > FIN - 100 && d < 1.2) continue;
+    const q = far ? pick([0, 2, 2, 5]) : pick([5, 5, 5, 2, 0, 3]), kk = far ? rr(1.3, 2.9) : q === 5 ? rr(.7, 1.5) : rr(.6, 1.4);
     bu.push({ s, p: pos(s, u).setY(TY(s, u)), ry: rr(0, 6), k: kk, q, c: shade(pick(GREEN), rr(.75, 1.1)) });
   }
   // 이끼 낀 바위
@@ -163,9 +169,9 @@ export async function build(k, scene, tick) {
   tick();
 
   // 나무뿌리: 길을 가로지르는 굵은 관 (bump와 같은 자리)
-  for (const r of ROOTS) { const P = pile(r.s).bark, pts = []; for (let i = 0; i <= 6; i++) { const u = mix(left(r.s) - 1.6, right(r.s) + 1.6, i / 6), s = r.s + r.k * u; pts.push(pos(s + ns(i * 1.7, r.s) * .25, u).setY(ground(s, u) - .07 + (i === 0 || i === 6 ? -.15 : 0))); } P.limb(pts, 9, i => .13 + ns(i * 2.3, r.s) * .035, i => [1.25, 1.1, .95].map(x => x * (.85 + .25 * hash(i, r.s, 2)))); }
+  for (const r of ROOTS) { const P = pile(r.s).log, pts = [], N = 15; for (let i = 0; i <= N; i++) { const u = mix(left(r.s) - 1.6, right(r.s) + 1.6, i / N), s = r.s + r.k * u; pts.push(pos(s + ns(i * .7, r.s) * .25, u).setY(ground(s, u) - .07 + (i === 0 || i === N ? -.15 : 0))); } P.limb(pts, 9, (i, a) => .13 + ns(i * .95, r.s) * .035 + .018 * Math.sin(a * 3 + i * .7), mossy([1.5, 1.25, 1.1], r.s)); }
   // 턱 위 쓰러진 통나무
-  for (const [c] of LEDGES) { const P = pile(c).bark, s = c - .35, a = pos(s, left(s) - 1.5).setY(ground(s, left(s)) + .05), b = pos(s, right(s) + 1.5).setY(ground(s, right(s)) + .05); P.limb([0, .2, .45, .7, 1].map(t => a.clone().lerp(b, t)), 14, (i, t) => .25 + ns(i * 3.1, c) * .03 + .012 * Math.sin(t * 5 + i), [1.35, 1.2, 1.05]); }
+  for (const [c] of LEDGES) { const P = pile(c).log, s = c - .35, a = pos(s, left(s) - 1.5).setY(ground(s, left(s)) + .05), b = pos(s, right(s) + 1.5).setY(ground(s, right(s)) + .05); const N = 16; P.limb(Array.from({ length: N + 1 }, (_, i) => a.clone().lerp(b, i / N)), 14, (i, t) => .25 + ns(i * .8, c) * .025 + .016 * Math.sin(t * 5 + i * .3) + .012 * ns(i * 2.1, t * 2), mossy([1.35, 1.15, 1.02], c)); }
 
   // 판자 다리: 오른쪽은 난간 없이 열려 있다
   for (const [c, h] of BR) {
@@ -196,7 +202,7 @@ export async function build(k, scene, tick) {
   add(gi(FIN), fence.geo(), plank, { cast: 1 }); people(gi(FIN), crowd, card(T.crowd));
 
   // 묶음마다 모으기
-  piles.forEach(p => { if (!p) return; const g = gi(p.s); if (p.bark.p.length) add(g, p.bark.geo(), bark, { cast: 1 }); });
+  piles.forEach(p => { if (!p) return; const g = gi(p.s); if (p.bark.p.length) add(g, p.bark.geo(), bark, { cast: 1 }); if (p.log.p.length) add(g, p.log.geo(), logM, { cast: 1 }); });
   byG(leaves).forEach((l, i) => { foliage(G[i], l.filter((_, j) => j % 2 === 0), 'leaf0', { glow: 1.1 }); foliage(G[i], l.filter((_, j) => j % 2 === 1), 'leaf2', { glow: 1.1 }); });
   byG(bu).forEach((l, i) => l.length && bushes(G[i], l)); byG(stones).forEach((l, i) => boulders(G[i], l, stoneM)); byG(vine).forEach((l, i) => ivy(G[i], l)); for (const [i, l] of byG(back).entries()) await trees(G[i], 'leaf', l);
   { const fr = card(frondTex(an), { glow: .9 }), bn = card(bananaTex(an), { glow: 1.1 }); byG(palms).forEach((l, i) => fronds(G[i], l, fr)); byG(broad).forEach((l, i) => fronds(G[i], l, bn)); }

@@ -57,7 +57,7 @@ export const def = {
   bank: s => .62 * Math.abs(bankS(s)), pace: s => arr(PC, s, 2), // 둑이 받쳐 주는 만큼, 턴에서의 빠르기 (game.js)
   parts: [
     { dust: [.7, .55, .4], da: .5, rate: 40, bob: 1, snd: 1,
-      look: { top: C(.09, .22, .5), mid: C(.3, .46, .74), hor: C(.84, .86, .88), fog: C(.68, .71, .76), fd: .0005, fh: .002, glow: .6, hs: C(.64, .74, .93), hg: C(.46, .36, .25), hi: 1, sun: C(1, .93, .8), si: 4.5, dir: v(.546, .731, -.409), cloud: .5, star: 0, ex: .8, env: .7 } }],
+      look: { top: C(.09, .22, .5), mid: C(.3, .46, .74), hor: C(.84, .86, .88), fog: C(.68, .71, .76), fd: .0005, fh: .002, glow: .6, hs: C(.64, .74, .93), hg: C(.46, .36, .25), hi: 1, sun: C(1, .93, .8), si: 4.5, dir: v(.546, .731, -.409), cloud: .5, star: 0, ex: .9, env: .7, amb: .65 } }],
   tunnels: [], warm: [20, 250, 700, 1200, 1900],
 };
 export const info = { LANES, BERMS, F, prof, seen, LEN, FIN }; // 시험용

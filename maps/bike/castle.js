@@ -23,7 +23,7 @@ export const def = {
   parts: [
     { to: 881, blend: [874, 896], dust: [.56, .55, .52], da: .26, rate: 15, bob: .9, snd: 2, look: LOOK() },
     { to: 1262, blend: [1256, 1272], dust: [.5, .42, .32], da: .2, rate: 10, bob: .8, snd: 3, look: LOOK() },
-    { dust: [.5, .48, .45], da: .24, rate: 14, bob: 1.1, snd: 2, look: LOOK({ ex: .9 }) }],
+    { dust: [.5, .48, .45], da: .24, rate: 14, bob: 1.1, snd: 2, look: LOOK({ ex: 1.02, amb: .85, hs: C(.74, .78, .86), hg: C(.42, .38, .31) }) }],
   tunnels: [],
   dark: s => ss(ZZ.gate - 2, ZZ.gate + 7, s) * (1 - ss(ZZ.gatee - 7, ZZ.gatee + 2, s)) * .8,
   warm: [40, 320, 700, 865, 1000, 1200, 1320, 1600, 2000, 2280],
@@ -70,7 +70,7 @@ export async function build(k, scene, tick) {
   // 벽에 붙은 담쟁이. dir: 벽이 보는 쪽(1 길 오른쪽, -1 왼쪽, 'b' 출발 쪽). up: 밑동에서 타고 오른다
   const addIvy = (s, u, y, w, h, dir = 1, up = 0) => vine[gi(s)].push({ s, p: pos(s, u).setY(y), n: dir === 'b' ? K.dirF(s).clone().negate().setY(0).normalize() : K.dirR(s).clone().multiplyScalar(dir), k: w, h, up });
   // 담 밑과 틈에 난 풀, 덤불. y는 땅 높이
-  const addBush = (s, u, y, k, q) => bush[gi(s)].push({ s, p: pos(s, u).setY(y), ry: rr(0, 6), k, q: q ?? [3, 5, 3, 1][R() * 4 | 0], c: k.shade([.95, 1, .85], rr(.8, 1.15)) });
+  const addBush = (s, u, y, kk, q) => bush[gi(s)].push({ s, p: pos(s, u).setY(y), ry: rr(0, 6), k: kk, q: q ?? [3, 5, 3, 1][R() * 4 | 0], c: k.shade([.95, 1, .85], rr(.8, 1.15)) });
   const addRub = (s, u, q, y) => rub.push({ s, p: pos(s, u).setY((y ?? ground(s, u)) + q * .1), k: q, c: k.shade([.62, .6, .56], rr(.75, 1.1)) });
 
   castle(); tick(); scaffold(); tick(); bridge(); tick(); village(); tick(); far(); tick();

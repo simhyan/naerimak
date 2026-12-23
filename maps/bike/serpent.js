@@ -27,7 +27,7 @@ export const def = {
   open: s => OPEN.some(([a, b]) => s > a + 3 && s < b - 3),
   parts: [
     { dust: [.92, .95, 1], da: .5, rate: 44, bob: .9, snd: 0,
-      look: { top: C(.05, .15, .4), mid: C(.27, .44, .7), hor: C(.84, .86, .9), fog: C(.6, .69, .82), fd: .0002, fh: .0011, glow: .8, hs: C(.58, .71, .95), hg: C(.5, .54, .62), hi: .95, sun: C(1, .91, .77), si: 4, cloud: .4, star: 0, ex: .76, env: .7 } }],
+      look: { top: C(.05, .15, .4), mid: C(.27, .44, .7), hor: C(.84, .86, .9), fog: C(.6, .69, .82), fd: .0002, fh: .0011, glow: .8, hs: C(.58, .71, .95), hg: C(.5, .54, .62), hi: 1, sun: C(1, .91, .77), si: 4, cloud: .4, star: 0, ex: .82, amb: .62, env: .7 } }],
   tunnels: [],
   dn: s => oR(s) * .9,
   warm: [20, 300, 640, 1000, 1300, 1600, 2000, 2300, 2600, 2770],
@@ -54,8 +54,8 @@ export async function build(k, scene, tick) {
   // 꼭짓점 색은 얼룩만 맡고, 바탕색은 재질이 맡는다: 완만한 곳은 눈, 가파른 곳은 바위
   const tone = (s, a, e) => { const n = fbm(s * .05, a * .05 + 2, 3), w = ss(.1, .6, fbm(s * .013 + 11, a * .02, 3)); return [(1 + n * .08 - w * .07) * e, (1 + n * .08 - w * .04) * e, (1 + n * .06) * e]; };
   const track = (s, u, e) => { const n = fbm(s * .08, u * .3 + 5, 3), d = ss(.02, .5, n + .34 * ss(.5, .1, Math.abs(Math.abs(u) - .6)) - .1) * .42; return [(.97 + n * .07) * (1 - d * .34) * e, (.97 + n * .07) * (1 - d * .43) * e, (.99 + n * .06) * (1 - d * .56) * e]; }; // 바퀴에 눌려 흙이 비치는 눈
-  const ROCK = [.78, .94, 1.6], CAP = [.84, .88, .95], landM = tri({ c: T.crag_c, n: T.crag_n, k: .075, bump: 1.7, hue: .7, tint: ROCK, cap: [...CAP, .56], top: { c: T.snow_c, n: T.snow_n, k: .13, tint: [.97, .98, 1] } });
-  const pathM = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 4.6, 1 / 4.6), bump: .8, rough: .78, env: .5, spark: 1.4 }), archM = tri({ c: T.crag_c, n: T.crag_n, k: .13, bump: 1.6, hue: .7, side: THREE.DoubleSide }), boulder = tri({ c: T.rock_c, n: T.rock_n, k: .34, bump: 1.2, hue: .7, cap: [...CAP, .55] });
+  const ROCK = [.78, .94, 1.6], CAP = [.84, .88, .95], landM = tri({ c: T.crag_c, n: T.crag_n, k: .075, bump: 1.15, hue: .7, tint: ROCK, cap: [...CAP, .56], top: { c: T.snow_c, n: T.snow_n, k: .13, tint: [.97, .98, 1] } });
+  const pathM = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 5.4, 1 / 5.4), bump: .45, rough: .78, env: .5, spark: 1.4 }), archM = tri({ c: T.crag_c, n: T.crag_n, k: .13, bump: 1.6, hue: .7, side: THREE.DoubleSide }), boulder = tri({ c: T.rock_c, n: T.rock_n, k: .34, bump: 1.2, hue: .7, cap: [...CAP, .55] });
   const er = s => right(s) + .7 + (ns(s * .45, 3) * .3 + ns(s * 1.6, 8) * .14) * oR(s), rag = (s, e) => .55 * (ns(s * .5, e * 9) * .5 + .5), brg = s => Gd(s) > .01; // 길 끝은 들쭉날쭉하다
   const NL = 16, NM = 9, NR = 22, AL = t => .8 + 330 * t * t + ss(.85, 1, t) * 350, AR = t => 300 * t * t + ss(.85, 1, t) * 250;
   const on = (s, sd, a) => { const N = sd < 0 ? NL : NR, f = sd < 0 ? leftY : rightY, at = j => far(s, sd, (sd < 0 ? AL : AR)(j / (N - 1))); let j = 0; while (j < N - 2 && at(j + 1) < a) j++; const p = at(j), q = at(j + 1); return mix(f(s, p), f(s, q), clamp((a - p) / (q - p), 0, 1)); }; // 그물눈 위의 높이

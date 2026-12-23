@@ -27,7 +27,7 @@ export const def = {
   open: s => OPEN.some(([a, b]) => s > a + 3 && s < b - 3),
   parts: [
     { dust: [.68, .54, .42], da: .42, rate: 46, bob: 1, snd: 1,
-      look: { top: C(.13, .26, .5), mid: C(.36, .5, .7), hor: C(.9, .82, .72), fog: C(.62, .6, .6), fd: .00024, fh: .0012, glow: .7, hs: C(.66, .75, .92), hg: C(.52, .37, .26), hi: 1, sun: C(1, .84, .64), si: 5, cloud: .22, star: 0, ex: .88, env: .7 } }],
+      look: { top: C(.13, .26, .5), mid: C(.36, .5, .7), hor: C(.9, .82, .72), fog: C(.62, .6, .6), fd: .00024, fh: .0012, glow: .7, hs: C(.74, .77, .85), hg: C(.6, .42, .29), hi: 1.1, amb: .68, sun: C(1, .84, .64), si: 5, cloud: .22, star: 0, ex: .88, env: .7 } }],
   tunnels: [],
   dn: s => oR(s) * .9,
   warm: [20, 300, 500, 830, 1160, 1500, 1800, 2100, 2330, 2470],
@@ -51,11 +51,11 @@ export async function build(k, scene, tick) {
   };
   const rightY = (s, A) => { const g0 = ground(s, right(s) + .7); return Math.max(VY + 5, g0 + .7 * ss(0, 1.5, A) + 1.8 * ss(2, 14, A) + fbm(s * .013 + 5, A * .015, 4) * 9 * ss(5, 60, A) - Math.max(0, A - 30) * .5); };
   // 색: 붉은 흙과 층진 사암. 꼭짓점 색은 얼룩과 지층 띠만 맡고, 바탕색은 재질이 맡는다
-  const ROCK = [.9, .5, .36], SOIL = [1.48, 1.18, 1.18], PALE = [1.1, .93, .8], MONO = [1.16, .97, .815, .75];
+  const ROCK = [.9, .5, .36], SOIL = [1.48, 1.18, 1.18], PALE = [1.16, .87, .64], MONO = [1.16, .97, .815, .75];
   const band = (s, h) => ss(.25, .7, ns(h * .16 + fbm(s * .012, h * .02, 2) * 1.6, 5) * .5 + .5), tone = (s, h, a, e, kk) => { const b = band(s, h) * kk, n = fbm(s * .045, a * .045 + 1, 3); return [1.22, 1.5, 1.7].map(x => mix(1, x, b) * (1 + n * .3) * e); };
   const sand = (s, u, e) => { const n = fbm(s * .05, u * .05 + 2, 3), q = slk(s); return SOIL.map((x, i) => x * mix(1, [1.12, 1.45, 1.9][i], q * .8) * (1 + n * .26) * e); };
   const rockC = (s, h, e = 1) => { const b = band(s, h); return ROCK.map((x, i) => mix(x, PALE[i], b * .7) * e); };
-  const landM = tri({ c: T.cliff_c, n: T.cliff_n, k: .085, bump: 1.6, hue: .9, tint: ROCK, mono: MONO, top: { c: T.sand_c, n: T.sand_n, k: .3, tint: SOIL.map(x => x * .84) } }), dirtM = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 2.9, 1 / 2.9), bump: 1.5 }), boulder = tri({ c: T.cliff_c, n: T.cliff_n, k: .3, bump: 1.3, hue: .8, mono: MONO });
+  const landM = tri({ c: T.cliff_c, n: T.cliff_n, k: .085, bump: 1.1, con: .6, hue: .9, tint: ROCK, mono: MONO, top: { c: T.sand_c, n: T.sand_n, k: .3, tint: SOIL.map(x => x * .84) } }), dirtM = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 2.9, 1 / 2.9), bump: 1.5 }), boulder = tri({ c: T.cliff_c, n: T.cliff_n, k: .3, bump: 1.3, hue: .8, mono: MONO });
   const er = s => right(s) + .7 + (ns(s * .45, 3) * .3 + ns(s * 1.6, 8) * .14) * oR(s), rag = (s, e) => .55 * (ns(s * .5, e * 9) * .5 + .5); // 길 끝은 들쭉날쭉하다
   const NL = 16, NM = 9, NR = 22, AL = t => .8 + 330 * t * t + ss(.85, 1, t) * 350, AR = t => 300 * t * t + ss(.85, 1, t) * 250;
   const on = (s, sd, a) => { const N = sd < 0 ? NL : NR, f = sd < 0 ? leftY : rightY, at = j => far(s, sd, (sd < 0 ? AL : AR)(j / (N - 1))); let j = 0; while (j < N - 2 && at(j + 1) < a) j++; const p = at(j), q = at(j + 1); return mix(f(s, p), f(s, q), clamp((a - p) / (q - p), 0, 1)); };
@@ -76,7 +76,7 @@ export async function build(k, scene, tick) {
     const step = Math.round(len / ds); for (let a = 0; a < n - 1; a += step) { const b = Math.min(n - 1, a + step), q = new THREE.BufferGeometry(), bx = new THREE.Box3(); for (const k in w.attributes) q.setAttribute(k, w.attributes[k]); q.setIndex(idx(a, b)); for (let i = a * M; i < (b + 1) * M; i++) bx.expandByPoint(p.fromArray(P, i * 3)); q.boundingBox = bx; q.boundingSphere = bx.getBoundingSphere(new THREE.Sphere()); add(g, q, mat); }
   };
   // 흰 바위 길은 바위 무늬로 따로 깐다 (모래 무늬는 너무 붉다)
-  const slickM = tri({ c: T.cliff_c, n: T.cliff_n, k: .1, bump: .9, hue: .6, mono: MONO });
+  const slickM = tri({ c: T.cliff_c, n: T.cliff_n, k: .1, bump: .6, con: .6, hue: .6, mono: MONO });
   const roadS = (s, j) => { const r = road(s, j), n = fbm(s * .03, r[0] * .2 + 6, 3), b = band(s, r[0] * .7 + s * .1) * .5; return [r[0], r[1], ...PALE.map((x, i) => mix(x, ROCK[i] * 1.12, b) * (.98 + n * .2))]; };
   big(G[3], landM, 0, L, 1.5, NL + 1, sideL);
   let a0 = 0; for (const [a, b] of SLICK) { if (a > a0) ribbon(G[3], dirtM, a0, a, 1.5, NM, road); big(G[3], slickM, a, b, 1.5, NM, roadS); a0 = b; } ribbon(G[3], dirtM, a0, L, 1.5, NM, road);
@@ -101,13 +101,13 @@ export async function build(k, scene, tick) {
   const stG = new THREE.CylinderGeometry(.032, .04, 1.2, 9), stM = new THREE.MeshStandardMaterial({ roughness: .85, envMapIntensity: .5 }); stakes.forEach((l, i) => one2(G[i], stG, stM, l, { cast: 1 }));
   // 덤불과 붉은 꽃: 흙길 둘레에 많이, 바위 능선에는 드문드문
   const bu = [[], [], []], wood = [[], [], []];
-  for (let i = 0; i < 3400; i++) {
+  for (let i = 0; i < 5200; i++) {
     const s = rr(10, F + 50), e = R() < .5 ? -1 : 1, rock = slk(s) > .5; if (rock && R() < .7) continue;
     const a = R() < .55 ? rr(.3, 5) : rr(5, 60); if (e > 0 && oR(s) > .2) continue; if (e < 0 && lwk(s) > .5 && a > 3) continue; if (fbm(s * .03 + e * 9, a * .05, 3) < -.12) continue; // 무리 지어 난다
     const u = e < 0 ? left(s) - .7 - a : right(s) + .7 + a, y = on(s, e, a), t = R(), it = { s, p: pos(s, u).setY(y - .03), ry: rr(0, 6) };
     if (a > 9 && t < .1) wood[grp(s)].push({ s, p: pos(s, u).setY(y - .2), h: rr(2.2, 4.8), row: R() < .4 ? 0 : 1, c: k.shade([1.35, 1.25, .95], rr(.75, 1.1)) });
-    else if (t < .42) bu[grp(s)].push({ ...it, k: rr(.5, 1.3), q: 1, c: k.shade([1.2, 1.08, .85], rr(.8, 1.15)) });
-    else if (t < .6) bu[grp(s)].push({ ...it, k: rr(.6, 1.7), q: 0, c: k.shade([1.25, 1.1, .85], rr(.75, 1.1)) });
+    else if (t < .42) bu[grp(s)].push({ ...it, k: rr(.55, 1.5), q: 1, c: k.shade([1.2, 1.08, .85], rr(.8, 1.15)) });
+    else if (t < .6) bu[grp(s)].push({ ...it, k: rr(.7, 2), q: 0, c: k.shade([1.25, 1.1, .85], rr(.75, 1.1)) });
     else bu[grp(s)].push({ ...it, k: rr(.35, .85), q: R() < .07 ? 6 : 3, c: k.shade([1.25, 1.12, .85], rr(.8, 1.2)) });
   }
   bu.forEach((l, i) => l.length && bushes(G[i], l)); for (let i = 0; i < 3; i++) await trees(G[i], 'leaf', wood[i]);
@@ -141,7 +141,7 @@ export async function build(k, scene, tick) {
 // 멀리: 층층이 깎인 탁자 바위(메사)와 협곡 바닥을 흐르는 강
 function farLand(k, g) {
   const { T, add, tri } = k, M = pos(1300, 0);
-  const land = tri({ c: T.cliff_c, n: T.cliff_n, k: .0085, bump: 1.9, hue: .9, tint: [.9, .5, .36], mono: [1.16, .97, .815, .75], top: { c: T.sand_c, n: T.sand_n, k: 1 / 170, tint: [1.41, 1.12, 1.12] } });
+  const land = tri({ c: T.cliff_c, n: T.cliff_n, k: .0085, bump: 1.7, con: .75, hue: .9, tint: [.9, .5, .36], mono: [1.16, .97, .815, .75], top: { c: T.sand_c, n: T.sand_n, k: 1 / 170, tint: [1.41, 1.12, 1.12] } });
   const rx = z => M.x + 1100 + Math.sin(z * .0011) * 420 + Math.sin(z * .0031) * 90; // 강줄기
   const S = 10000, n = 270, q = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), a = q.attributes.position, col = new Float32Array(a.count * 3);
   for (let i = 0; i < a.count; i++) {

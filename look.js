@@ -6,10 +6,11 @@ const SC = THREE.ShaderChunk, SL = THREE.ShaderLib, V3 = THREE.Vector3;
 // ── 먼 공기 ──
 // 멀수록 제 색을 잃고(파랑부터) 하늘 끝 색으로 물든다. 해 쪽을 보면 공기가 밝고, 높은 곳은 맑고 낮은 곳은 짙다
 // airV: 해 방향 xyz, 빈칸 / 해 쪽 빛 rgb, 높이에 따라 옅어지는 정도 / 하늘 끝 색 rgb, 그 색으로 물드는 정도 / 색마다 흐려지는 빠르기 rgb, 빈칸
-export const airV = new Float32Array(16), airU = { value: airV };
-const FN = `uniform vec4 airU[4];
+//       / 구름 윗면: 눈높이에서 본 높이, 동서·남북 기울기, 1÷두께(0이면 없음) / 구름 색 rgb, 빈칸
+export const airV = new Float32Array(24), airU = { value: airV };
+const FN = `uniform vec4 airU[6];
 vec3 airMix(vec3 c,vec3 rel,vec3 fc,float fd){
-float d=length(rel);vec3 w=rel/max(d,1e-3);float h=rel.y*airU[1].w,o=pow(d*fd,1.4);o*=abs(h)<.02?1.:min((1.-exp(-h))/h,2.);
+float d=length(rel);if(airU[4].w>0.){float m=clamp((airU[4].x+dot(airU[4].yz,rel.xz)-rel.y)*airU[4].w+.5,0.,1.)*smoothstep(30.,140.,d);c=mix(c,airU[5].rgb,m*m*(3.-2.*m));}vec3 w=rel/max(d,1e-3);float h=rel.y*airU[1].w,o=pow(d*fd,1.4);o*=abs(h)<.02?1.:min((1.-exp(-h))/h,2.);
 vec3 T=exp(-o*airU[3].xyz);float s=max(dot(w,airU[0].xyz),0.);s*=s;s*=s;
 return c*T+(mix(fc,airU[2].xyz,airU[2].w*(1.-T.y))+airU[1].xyz*(s*.3+s*s*s*.7))*(1.-T);}
 `;
@@ -29,6 +30,8 @@ export function setAir(l, dir, thin = 1) { // l: 구간의 빛(look). dir: 해 �
   airV[8] = l.hor.r; airV[9] = l.hor.g; airV[10] = l.hor.b; airV[11] = l.fs ?? .7;
   const e = l.fe || [.8, 1, 1.28]; airV[12] = e[0]; airV[13] = e[1]; airV[14] = e[2]; airV[15] = thin;
 }
+
+export const setMist = m => { if (m) airV.set(m, 16); else airV[19] = 0; }; // m: [높이, 기울기 x, 기울기 z, 1÷두께, r, g, b]
 
 // ── 해 하나, 그림자 두 장 ──
 // 첫째 해는 선수 둘레를 촘촘히, 둘째는 빛 없이 넓은 그림자만 맡는다. 가장자리에서 서로 섞고, 넓은 그림자 끝은 흐려져 사라진다
