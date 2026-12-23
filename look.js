@@ -84,7 +84,7 @@ export function makeSun(scene) {
     redo() { farC.set(1e9, 0, 0); hold = 0; },
     size(n) { for (const l of [near, far]) if (l.shadow.mapSize.x !== n) { l.shadow.mapSize.set(n, n); l.shadow.map?.dispose(); l.shadow.map = null; this.redo(); } },
     // 움직이는 것(선수)은 넓은 그림자에 넣지 않는다: 드문드문 그리는 그림자라 자국이 남는다
-    moving(o) { o.traverse(e => { if (e.isMesh) e.onBeforeShadow = (r, ob, cm, sc) => { if (sc === far.shadow.camera) ob.modelViewMatrix.makeScale(0, 0, 0); }; }); },
+    moving(o) { o.traverse(e => { if (!e.isMesh) return; const f = e.onBeforeShadow; e.onBeforeShadow = function (r, ob, cm, sc, q) { f.apply(this, arguments); if (sc !== far.shadow.camera) return; if (ob.userData.part) q.drawRange.count = 0; else ob.modelViewMatrix.makeScale(0, 0, 0); }; }); },
   };
 }
 

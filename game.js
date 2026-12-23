@@ -1,12 +1,11 @@
 // 내리막: 달리기 규칙, 카메라, 화면 효과
 import * as THREE from 'three';
 import { makeSun, makeShade, setAir, airU, FILM } from './look.js';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import * as K from './track.js';
 import { fogU, makeKit } from './kit.js';
 import { MAPS, CIRCUITS } from './maps.js';
-import { makeRider } from './rider.js';
+import { makeRider, loadRider, GRIME } from './rider.js';
 import { makeRocks } from './rocks.js';
 import { makeRoom } from './room.js';
 import { capPR, onQuality, mountBar } from './gq.js';
@@ -187,7 +186,7 @@ function view(dt) {
   if (zoneNow < 0 || --cullN < 0) { cullN = 7; W0.cull(cam.position); }
   const PS = K.PARTS; let pi = 0; for (let j = 0; j < PS.length - 1; j++) if (s > PS[j].blend[0]) pi = j; const A = PS[pi].look, B = (PS[pi + 1] || PS[pi]).look, q = PS.length > 1 ? ss(PS[pi].blend[0], PS[pi].blend[1], s) : 0, lf = (k, d) => mix(A[k] ?? d, B[k] ?? d, q), lc = (o, k) => o.copy(A[k]).lerp(B[k], q), zi = K.part(s), PZ = PS[zi];
   dark = Math.max(tun, MD.dark ? MD.dark(s) : 0);
-  if (q > 0 && q < 1 || zoneNow !== zi) { for (const k of ['top', 'mid', 'hor']) lc(skyU[k].value, k); lc(skyU.sc.value, 'sun').multiplyScalar(mix(A.star ? .05 : 1, B.star ? .05 : 1, q)); skyU.sd.value.copy(A.dir).lerp(B.dir, q); skyU.cl.value = lf('cloud'); skyU.st.value = lf('star'); lc(scene.fog.color, 'fog'); fogU.c.value.copy(scene.fog.color); lc(hemi.color, 'hs'); lc(hemi.groundColor, 'hg'); lc(AR.sun, 'sun'); lc(AR.hor, 'hor'); AR.fog.copy(scene.fog.color); AR.glow = lf('glow', .5); AR.fh = lf('fh', .004); AR.fs = lf('fs', .85); setAir(AR, skyU.sd.value.normalize()); }
+  if (q > 0 && q < 1 || zoneNow !== zi) { for (const k of ['top', 'mid', 'hor']) lc(skyU[k].value, k); lc(skyU.sc.value, 'sun').multiplyScalar(mix(A.star ? .05 : 1, B.star ? .05 : 1, q)); skyU.sd.value.copy(A.dir).lerp(B.dir, q); skyU.cl.value = lf('cloud'); skyU.st.value = lf('star'); lc(scene.fog.color, 'fog'); fogU.c.value.copy(scene.fog.color); lc(hemi.color, 'hs'); lc(hemi.groundColor, 'hg'); lc(AR.sun, 'sun'); lc(AR.hor, 'hor'); AR.fog.copy(scene.fog.color); AR.glow = lf('glow', .5); AR.fh = lf('fh', .004); AR.fs = lf('fs', .85); { const a = K.PARTS[zi].dust, d = K.P(me.s).dust; GRIME.value.setRGB(...a.map((x, i) => mix(x, d[i], q) * .55)); } setAir(AR, skyU.sd.value.normalize()); }
   if (zoneNow !== zi) { zoneNow = zi; scene.environment = envs[zi]; nightLamps.visible = !!PZ.night; }
   const wm = MD.water ? MD.water(s) : 0; scene.fog.density = lf('fd') * .8 + wm * .004; fogU.d.value = scene.fog.density; hemi.intensity = lf('hi') * lf('amb', .55) * (1 - dark * .3); scene.environmentIntensity = lf('env') * lf('amb', .55) * 1.25 * (1 - dark * .3); expo = ease(expo, lf('ex') * (state === 'end' ? 1.7 : 1) * (1 + dark * 1.25), dark > .4 ? 2.2 : 1.7, dt); post.uniforms.ex.value = expo;
   for (const [g, a, b] of vis) g.visible = s > a && s < b;
@@ -230,7 +229,7 @@ function tick(dt) {
 }
 const draw = () => { renderer.info.reset(); renderer.setRenderTarget(rt); renderer.render(scene, cam); if (shade.on) shade.render(renderer, cam, skyU.sd.value, sun.near.intensity > .3); post.uniforms.ak.value = shade.on ? 1 : 0; renderer.setRenderTarget(null); renderer.render(pScene, pCam); };
 // 느린 폰에서 차례로 줄이는 것: 잔무늬와 그늘 세기 → 그림자 크기 → 구석 그늘 → 화면 크기의 아래 한도. 다음에 열 때는 한 단계 위에서 시작한다
-const LESS = [() => { shade.fine = false; if (W0) W0.detail.value = 0; }, () => sun.size(1024), () => { shade.on = false; }, () => { minPR *= .82; }, () => { minPR *= .82; }]; let tier = 0;
+const LESS = [() => { shade.fine = false; if (W0) W0.detail.value = 0; }, () => { sun.size(1024); R.forEach(r => r.o.lite(true)); }, () => { shade.on = false; }, () => { minPR *= .82; }, () => { minPR *= .82; }]; let tier = 0;
 const ease1 = i => { LESS[i](); localStorage.setItem('naerimak-tier', i + 1); };
 let paused = false; function loop(now) { requestAnimationFrame(loop); if (paused) return; const dt = Math.min(.05, (now - last) / 1000 || .016); if (last) { perf.ms.push(now - last); if (now - last > 30 && perf.slow.length < 400) perf.slow.push([Math.round(me.s), Math.round(now - last), +pr.toFixed(2)]); } if (perf.ms.length > 4000) perf.ms.shift(); last = now; const c = performance.now(); tick(dt); draw(); perf.cpu.push(performance.now() - c); if (perf.cpu.length > 4000) perf.cpu.shift();
   acc += dt; frames++; ivs.push(dt * 1000); if (acc > .7) { const ms = acc / frames * 1000, cap = ivs.filter(x => x > 30 && x < 37).length > ivs.length * .8; ivs = []; if (document.visibilityState === 'visible') { if (ms > 21.5 && !cap && (!tier || pr <= minPR + .01) && tier < LESS.length) { ease1(tier++); size(); } else if (ms > 21.5 && pr > minPR && !cap) { ceil = Math.min(ceil, pr * .95); pr = Math.max(minPR, pr * (ms > 28 ? .85 : .93)); size(); slowF++; } else if (ms < 17.2 && pr < Math.min(maxPR, ceil) && frames > 38) { pr = Math.min(maxPR, ceil, pr * 1.07); size(); } /* 느려진 높이 바로 아래(ceil)까지만 다시 올린다 */ } acc = frames = 0; } }
@@ -283,7 +282,7 @@ const showPick = () => { showGames(); if (game === 'circuit') return showCircuit
 const showCircuits = () => { pick.innerHTML = ''; for (const m of CIRCUITS) { const b = document.createElement('button'); b.className = 'map race' + (m.id === cmap ? ' on' : ''); b.innerHTML = `<b>${m.name}</b><i>${'●'.repeat(m.stars)}${'○'.repeat(4 - m.stars)}</i>`; b.onclick = () => { cmap = m.id; localStorage.setItem('circuit-map', cmap); showCircuits(); }; pick.append(b); } $('#start').textContent = '서킷 출발'; seg.innerHTML = ''; names.forEach((n, i) => { const b = document.createElement('button'); b.textContent = n; if (i === diff) b.className = 'on'; b.onclick = () => { diff = i; D = DIFF[i]; localStorage.setItem('naerimak-diff', i); showPick(); }; seg.append(b); }); };
 const shared = new Set();
 let SRC = null, dressed = '0,1,2,3,4,5';
-function dress(order) { if (order.join() === dressed) return; dressed = order.join(); R.forEach((r, i) => { scene.remove(r.o.g, r.o.blob); r.o = makeRider(SRC, LOOKS[order[i]], i === 0); sun.moving(r.o.g); scene.add(r.o.g, r.o.blob); if (i) dots[i].style.background = LOOKS[order[i]].top; }); }
+function dress(order) { if (order.join() === dressed) return; dressed = order.join(); R.forEach((r, i) => { scene.remove(r.o.g, r.o.blob); r.o = makeRider(SRC, LOOKS[order[i]], i === 0); sun.moving(r.o.g); r.o.lite(tier > 1); scene.add(r.o.g, r.o.blob); if (i) dots[i].style.background = LOOKS[order[i]].top; }); }
 function follow(r, dt) { // 다른 폰의 선수: 받은 자리로 부드럽게, 받은 뒤 지난 만큼은 앞으로 내다본다
   const n = r.n; if (!n) return; const age = Math.min(.5, (performance.now() - n.at) / 1000), ts = n.s + n.v * .96 * age, k = 1 - Math.exp(-10 * dt), wasD = !!r.down;
   if (Math.abs(ts - r.s) > 12 || wasD !== !!n.d) { r.s = ts; r.u = n.u; r.y = n.y; } else { r.s = mix(r.s + r.v * .96 * dt, ts, k); r.u = mix(r.u, n.u + n.vu * age, k); r.y = mix(r.y, n.y, k); }
@@ -319,8 +318,8 @@ $('#home').onclick = () => { if (room.on && !room.host) return; room.menu(); if 
 (async () => {
   let n = 0; const tk = () => { $('#load b i').style.width = Math.min(30, ++n * 1.4) + '%'; };
   try {
-    const gl = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('a/rider.glb'); tk(); W0 = await makeKit(renderer, tk); for (const x of [W0.rock, W0.rock2, W0.dirt, W0.plantM, W0.pebble, W0.pane.m]) shared.add(x); dust.init(W0.T.puff); snd.load();
-    SRC = gl.scene; R = LOOKS.map((l, i) => { const o = makeRider(gl.scene, l, i === 0); sun.moving(o.g); scene.add(o.g, o.blob); const d = document.createElement('i'); if (!i) d.className = 'me'; bar.append(d); dots.push(d); return { o, slot: i }; }); me = R[0]; D = DIFF[diff] || DIFF[1];
+    SRC = await loadRider(MeshoptDecoder); tk(); W0 = await makeKit(renderer, tk); for (const x of [W0.rock, W0.rock2, W0.dirt, W0.plantM, W0.pebble, W0.pane.m]) shared.add(x); dust.init(W0.T.puff); snd.load();
+    R = LOOKS.map((l, i) => { const o = makeRider(SRC, l, i === 0); sun.moving(o.g); scene.add(o.g, o.blob); const d = document.createElement('i'); if (!i) d.className = 'me'; bar.append(d); dots.push(d); return { o, slot: i }; }); me = R[0]; D = DIFF[diff] || DIFF[1];
     if (!MAPS.some(m => m.id === mapId)) mapId = 'classic'; const q = location.search.match(/[?&]map=(\w+)/); if (q) { mapId = q[1]; rand = false; } else if (rand) mapId = other();
     for (const t = Math.min(LESS.length, (+localStorage.getItem('naerimak-tier') || 0) - 1); tier < t;) LESS[tier++](); await loadMap(mapId, 1); requestAnimationFrame(loop);
   } catch (e) { console.error(e); $('#load p').textContent = '불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.'; }
