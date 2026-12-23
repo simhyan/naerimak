@@ -10,3 +10,4 @@
 서킷의 하늘·아스팔트·잔디·기와·돌담 무늬와 나무: Poly Haven (CC0)
 총격전 폭발·부딪힘·엔진 소리: 우리동네에서 가져옴 (원 출처 OpenGameArt / CC0). 괴물 넷, 오토바이, 총 모형과 총소리·울음소리: 새로 만듦
 3D 엔진: three.js (MIT)
+붉은 절벽 하늘: Poly Haven drackenstein_quarry_puresky (CC0), 손발박자에서 가져옴. 나무 그림은 서킷과 같은 Poly Haven 나무 (CC0)

@@ -9,7 +9,7 @@ const KIND = {
   classic: s => s < 960 ? SNOW : { g: .5, h: .34, c: [.42, .46, .16], st: .8, sc: [.52, .33, .23], v: [.27, .13, .075, .62] },
   jungle: () => ({ g: 1, h: .62, c: [.2, .36, .08], st: .45, sc: [.3, .31, .25], v: [.13, .16, .06, 1] }),
   castle: s => s < 884 ? { g: .28, h: .26, c: [.3, .38, .14], st: .25, sc: [.36, .35, .32], v: [.085, .1, .05, .6] } : { g: .7, h: .42, c: GREEN, st: .5, sc: [.42, .4, .36], v: [.12, .14, .06, .85] },
-  redcliff: () => ({ g: .45, h: .4, c: [.5, .48, .2], st: 1, sc: [.6, .33, .2], v: [.33, .13, .06, .6] }),
+  redcliff: () => ({ g: .32, h: .36, c: [.52, .46, .25], st: 1, sc: [.6, .33, .2], v: [.33, .13, .06, .6] }),
   fjord: () => ({ g: .95, h: .46, c: [.34, .46, .14], st: .5, sc: [.42, .42, .42], v: [.15, .17, .07, .95] }),
   coast: s => s < 740 ? { g: .16, h: .24, c: [.42, .46, .18], st: .15, sc: [.62, .57, .48], v: [.24, .2, .12, .45] } : { g: .8, h: .5, c: [.58, .52, .24], st: .6, sc: [.62, .56, .46], v: [.3, .24, .13, .85] },
   desert: () => ({ g: .3, h: .4, c: DRY, st: 1, sc: [.62, .36, .22], v: [.42, .19, .085, .6] }),
@@ -55,7 +55,7 @@ export function makeVerge(W0, def) {
       const k = kindAt(def, s), z = K.P(s); if (!k || z.night || (z.snd ?? 1) === 3 && !k.snow || RP(s)) continue; const inT = tun(s), wet = def.wet?.(s) || 0, wide = z.free && right(s) - left(s) > 12;
       for (const e of [-1, 1]) {
         const edge = e < 0 ? left(s) : right(s), clump = clamp(.5 + 1.15 * ns(s * .16 + e * 40, e * 7), 0, 1.3), put = (L, lo, hi, w, h, col, tilt) => { const u = edge - e * (lo + r() * (hi - lo)), ss = s + r() * .5; pos(ss, u, 0, p); L.push({ x: p.x, y: ground(ss, u), z: p.z, w, h, col, a: r() * 6.283, t: (r() - .5) * tilt, t2: (r() - .5) * tilt }); };
-        if (!inT && r() < k.g * (.35 + clump) * 1.5) for (let i = 0, n = 2 + (r() * 3.4 | 0); i < n; i++) { const h = k.h * (.6 + r() ** 2 * 1.1), m = .75 + r() * .5, y = r() * .22; put(G, -.4, .42, h * (1 + r() * .6), h, [k.c[0] * m * (1 + y), k.c[1] * m, k.c[2] * m * (1 - y)], .3); }
+        if (!inT && !wet && r() < k.g * (.35 + clump) * 1.5) for (let i = 0, n = 2 + (r() * 3.4 | 0); i < n; i++) { const h = k.h * (.6 + r() ** 2 * 1.1), m = .75 + r() * .5, y = r() * .22; put(G, -.4, .42, h * (1 + r() * .6), h, [k.c[0] * m * (1 + y), k.c[1] * m, k.c[2] * m * (1 - y)], .3); }
         if (!wet && r() < k.st * (.25 + .5 * clump)) { const w = .03 + .11 * r() ** 3, m = .4 + r() * .34; put(S, -.1, wide ? 1.4 : .32, w, w * (.8 + r() * .5), k.sc.map(q => q * m), .9); }
         if (k.snow && r() < .55 * clump) { const w = .08 + .3 * r() ** 2.2, m = .82 + r() * .12; put(N, -.15, wide ? 1.2 : .45, w, w * (.5 + r() * .5), [m * .95, m * .98, m], .3); }
       }
