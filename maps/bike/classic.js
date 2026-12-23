@@ -52,10 +52,11 @@ export async function build(k, scene, tick) {
 const nearOf = (a, b) => { const l = []; for (let s = a; s <= b; s += 50) l.push(pos(s, 0)); return (x, z) => { let n = 1e9; for (const p of l) n = Math.min(n, (p.x - x) ** 2 + (p.z - z) ** 2); return Math.sqrt(n); }; };
 
 async function snowHill(k, g, rr, R) {
-  const { T, add, tri, flat, ribbon, Pile, frameAt, along, people, card, boulders, trees, portal } = k;
+  const { T, add, tri, flat, ribbon, Pile, frameAt, along, people, card, boulders, trees, portal, onto } = k;
   const snow = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 4.4, 1 / 4.4), bump: .5, rough: .78, env: .5, spark: 1.4 }), us = [];
   for (const a of [0, 2, 4, 5.5, 7, 8.2, 9.2, 10.3, 12, 15, 20, 27, 36, 48, 64, 84, 110, 145]) { us.push(a); if (a) us.unshift(-a); }
   const prof = (s, u) => { const a = Math.max(0, Math.abs(u) - 8.4); let y = ground(s, u) - K.rampAt(s, u); if (a > 0) y += .95 * ss(0, 2.2, a) * (1 + .5 * ns(s * .2, u)) - Math.max(0, a - 2) * .06 + fbm(s * .03, u * .035 + 4, 4) * 15 * ss(2, 40, a) + (u < 0 ? 9 * ss(4, 34, a) : -5 * ss(6, 40, a)) - Math.pow(Math.max(a - 30, 0), 1.3) * .2; return y; };
+  const top = onto(us, (s, i) => prof(s, us[i])); // 그려진 눈밭의 높이
   ribbon(g, snow, 0, Z.t1 + 6, 1.6, us.length, (s, j) => { const u = us[j], e = Math.abs(u) > 8.4 ? 1 : .93; return [u, prof(s, u), .86 * e, .885 * e, .93 * e]; });
   { // 물감 줄: 코스 양 끝과 가로로 뿌린 푸른 선. 가장자리는 눈에 번지고 군데군데 바랬다. 눈밭 그물눈 위에 꼭 맞춰 얹는다
     const c = document.createElement('canvas'), W = 512, H = 32; c.width = W; c.height = H; const x = c.getContext('2d'), im = x.createImageData(W, H); for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = (j - 15.5) / 15.5, a = Math.exp(-d * d * 4.5) * clamp(.8 + .5 * fbm(i * .03, 3, 3) + .22 * ns(i * .4, j * .35), 0, 1) * ss(1, .6, Math.abs(d)); im.data.set([74, 128, 186, a * 165], (j * W + i) * 4); } x.putImageData(im, 0, 0);
@@ -73,17 +74,17 @@ async function snowHill(k, g, rr, R) {
     await k.peaks(g, { at: mid, ox: 6400, oz: 2300, TL: 8600, r: [60, 640, 9000], k: .0078, rock: [.84, 1, 1.62], top: [.86, .9, .97], line: [.6, .76], hi: [mid.y + 100, .00012], amp: (x, z) => ss(300, 1300, near(x, z)), y: (x, z, h) => low - 170 + h * 110 + Math.pow(h, 1.7) * 1320 * ss(600, 3900, near(x, z)) });
   }
   const poles = [], nets = new Pile(), crowd = [];
-  for (let s = 24; s < Z.t1 - 12; s += 8) for (const e of [-1, 1]) poles.push({ s, p: pos(s, e * 9.1).setY(prof(s, e * 9.1) + .9), rz: rr(-.05, .05), c: (s / 8 | 0) % 2 ? [.95, .16, .05] : [.04, .22, .8] });
+  for (let s = 24; s < Z.t1 - 12; s += 8) for (const e of [-1, 1]) poles.push({ s, p: pos(s, e * 9.1).setY(top(s, e * 9.1) + .9), rz: rr(-.05, .05), c: (s / 8 | 0) % 2 ? [.95, .16, .05] : [.04, .22, .8] });
   along(g, new THREE.CylinderGeometry(.035, .035, 2.1, 6), new THREE.MeshStandardMaterial({ roughness: .5 }), poles, { cast: 1 });
   for (const r of [{ s: 40, len: 30 }, ...K.RAMPS]) for (const e of [-1, 1]) for (let s = r.s - r.len - 14; s < r.s + 20; s += 2.5) {
-    const u = e * 11.4, q = (s, h) => pos(s, u).setY(prof(s, u) + h), c = (s / 10 | 0) % 2 ? [.92, .25, .04] : [.03, .2, .62]; nets.quad(q(s, 0), q(s + 2.5, 0), q(s + 2.5, 1.05), q(s, 1.05), c);
-    for (let i = 0; i < 4; i++) if (R() < .8) { const U = e * rr(12, 14.5), S = s + rr(0, 2.5); crowd.push({ s: S, p: pos(S, U).setY(prof(S, U)), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); }
+    const u = e * 11.4, q = (s, h) => pos(s, u).setY(top(s, u) + h), c = (s / 10 | 0) % 2 ? [.92, .25, .04] : [.03, .2, .62]; nets.quad(q(s, 0), q(s + 2.5, 0), q(s + 2.5, 1.05), q(s, 1.05), c);
+    for (let i = 0; i < 4; i++) if (R() < .8) { const U = e * rr(12, 14.5), S = s + rr(0, 2.5); crowd.push({ s: S, p: pos(S, U).setY(top(S, U)), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); }
   }
   for (const q of poles) if ((q.s / 8 | 0) % 2) { const e = Math.sign(q.p.clone().sub(pos(q.s, 0)).dot(K.dirR(q.s))), a = (u, h) => pos(q.s, e * u).setY(q.p.y + h); nets.quad(a(9.1, .1), a(7.9, .02), a(7.9, .85), a(9.1, .95), [.95, .2, .03]); } add(g, nets.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }), { cast: 1 }); people(g, crowd, card(T.people));
   const st = [], wood = [], capRock = tri({ c: T.rock_c, n: T.rock_n, k: .2, bump: 1.2, cap: [.8, .84, .9, .6] });
-  for (let i = 0; i < 120; i++) { const s = rr(10, 860), u = (R() < .5 ? -1 : 1) * rr(17, 70), q = rr(.8, 3.6); st.push({ s, p: pos(s, u).setY(prof(s, u) - q * .25), k: q, c: [.5, .47, .46] }); } boulders(g, st, capRock);
+  for (let i = 0; i < 120; i++) { const s = rr(10, 860), u = (R() < .5 ? -1 : 1) * rr(17, 70), q = rr(.8, 3.6); st.push({ s, p: pos(s, u).setY(top(s, u) - q * .25), k: q, c: [.5, .47, .46] }); } boulders(g, st, capRock);
   // 눈 쌓인 전나무: 무리 지어 서고 길에서 멀수록 빽빽하다. 리프트 줄 밑은 비워 둔다
-  for (let i = 0; i < 620; i++) { const s = rr(-30, 872), a = 15 + Math.pow(R(), .8) * 100, u = (R() < .5 ? -1 : 1) * a; if (Math.abs(u - 27) < 6.5 || R() > ss(-.35, .5, ns(s * .021 + 3, u * .03)) * ss(8, 40, a) + .06) continue; const h = rr(5, 13) * mix(.6, 1, ss(14, 40, a)); wood.push({ s: Math.max(0, s), p: pos(Math.max(0, s), u).setY(prof(Math.max(0, s), u) - .15), h, low: R() < .8 ? 1 : 0, c: k.shade([1.2, 1.4, 1.45], rr(.75, 1.15)) }); } await trees(g, 'fir', wood);
+  for (let i = 0; i < 620; i++) { const s = rr(-30, 872), a = 15 + Math.pow(R(), .8) * 100, u = (R() < .5 ? -1 : 1) * a; if (Math.abs(u - 27) < 6.5 || R() > ss(-.35, .5, ns(s * .021 + 3, u * .03)) * ss(8, 40, a) + .06) continue; const h = rr(5, 13) * mix(.6, 1, ss(14, 40, a)); wood.push({ s: Math.max(0, s), p: pos(Math.max(0, s), u).setY(top(Math.max(0, s), u) - .15), h, low: R() < .8 ? 1 : 0, c: k.shade([1.2, 1.4, 1.45], rr(.75, 1.15)) }); } await trees(g, 'fir', wood);
   const lift = new Pile(), grey = [.25, .28, .3], at = s => frameAt(s, 27, 13.4, 1); // 리프트
   for (let s = 30; s < 840; s += 90) { const F = at(s); lift.tube(pos(s, 27).setY(prof(s, 27) - 2), F.P(0, .1, 0), .32, .24, grey); lift.box(F, -.2, .2, 0, .3, -2.6, 2.6, grey); for (const e of [-2.4, 2.4]) lift.tube(F.P(0, .2, e), at(Math.min(840, s + 90)).P(0, .2, e), .035, .035, [.05, .05, .06], 4); for (let j = 12; j < 90; j += 26) { const f = at(s + j); for (const e of [-2.4, 2.4]) { lift.tube(f.P(0, .1, e), f.P(0, -2.4, e), .03, .03, [.1, .1, .1], 4); lift.box(f, -.7, .7, -2.5, -2.4, e - .3, e + .3, [.5, .1, .05]); lift.box(f, -.7, .7, -2.5, -1.7, e + .25, e + .3, [.5, .1, .05]); } } }
   add(g, lift.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, metalness: .4 }));

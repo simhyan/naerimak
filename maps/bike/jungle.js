@@ -74,7 +74,7 @@ const bananaTex = an => leafTex(1024, 512, an, (x, R) => {
 
 export async function build(k, scene, tick) {
   await k.need('soil_c soil_n bark_c bark_n lime_c lime_n plank_c plank_n wood_c wood_n leaf0 leaf2 ivy fall');
-  const { T, an, add, tri, flat, card, ribbon, Pile, bushes, boulders, trees, foliage, fronds, ivy, verge, people, bill, time } = k;
+  const { T, an, add, tri, flat, card, ribbon, Pile, bushes, boulders, trees, foliage, fronds, ivy, verge, people, bill, time, onto } = k;
   const hash = k.hash, R = K.rnd(4711), rr = (a, b) => a + (b - a) * R(), pick = a => a[R() * a.length | 0];
   const NG = Math.ceil(LL / 300), G = [], vis = [];
   for (let i = 0; i < NG; i++) { const g = new THREE.Group(); scene.add(g); G.push(g); vis.push([g, i * 300 - 340, (i + 1) * 300 + 40]); }
@@ -95,6 +95,7 @@ export async function build(k, scene, tick) {
   // 땅: 왼쪽 둑 - 길 밑 - 오른쪽 둑
   const DL = [98, 70, 46, 30, 20, 13, 8.5, 5.6, 3.7, 2.3, 1.3, .6, .05], cols = [];
   for (const d of DL) cols.push(s => left(s) - d); for (const q of [.25, .5, .75]) cols.push(s => mix(left(s), right(s), q)); for (let i = DL.length - 1; i >= 0; i--) { const d = DL[i]; cols.push(s => right(s) + d); }
+  const TL = onto(DL, (s, i) => TY(s, left(s) - DL[i])), TR = onto(DL, (s, i) => TY(s, right(s) + DL[i])), GY = (s, u) => u < left(s) - .05 ? TL(s, left(s) - u) : u > right(s) + .05 ? TR(s, u - right(s)) : TY(s, u); // 그려진 땅의 높이
   const soilCol = (s, u) => { const l = left(s), r = right(s), d = u < l ? l - u : u > r ? u - r : 0, n = fbm(s * .05, u * .08, 3), m = 1 - ss(.4, 3.5, d), w = (.72 + n * .35) * (1 - .25 * og(s) * (u > r ? 1 : 0)); const g = ss(-.12, .3, fbm(s * .11 + 3, u * .17, 3)); return [mix(mix(1.85, .95, g), 2.1, m) * w, mix(mix(1.3, 1.3, g), 1.55, m) * w, mix(mix(1.6, 1, g), 1.5, m) * w]; };
   const land = i0 => (s, j) => { const u = cols[j + i0](s), y = TY(s, u), c = soilCol(s, u), dk = 1 - .45 * ss(4, 25, rav(s, u)); return [u, y, c[0] * dk, c[1] * dk, c[2] * dk]; }, cr = DL.length + 5, z0 = ZZ.c0 - 130, z1 = ZZ.c1 + 170;
   // 낭떠러지 둘레의 오른쪽 땅은 가파른 데마다 바위가 드러난다
@@ -116,29 +117,29 @@ export async function build(k, scene, tick) {
   tick();
 
   // 나무: 줄기·판뿌리·가지·덩굴은 관으로, 잎은 카드로
-  const piles = [], pile = s => piles[clamp(Math.floor(s / 100), 0, 99)] ||= { s, bark: new Pile(), log: new Pile() }, leaves = [], bu = [], stones = [], back = [], vine = [], palms = [], broad = [], UPV = v(0, 1, 0);
+  const piles = [], pile = s => piles[clamp(Math.floor(s / 100), 0, 99)] ||= { s, bark: new Pile(), log: new Pile() }, leaves = [], knots = {}, bu = [], stones = [], back = [], vine = [], palms = [], broad = [], UPV = v(0, 1, 0);
   const GREEN = [[1.05, 1.15, .95], [1.3, 1.2, .8], [.8, .98, .85]], shade = (c, q) => c.map(x => x * q);
   // 잎 뭉치: C는 나무 머리 가운데, Rr은 그 반지름. 안쪽 잎은 어둡고 겉의 잎은 밝다
   const leaf = (s, p, kk, horiz, C, Rr, c) => { const n = p.clone().sub(C), d = clamp(n.length() / Rr, 0, 1.2); n.multiplyScalar(1 / (n.length() + .01)).add(v(rr(-.3, .3), .55, rr(-.3, .3))).normalize(); leaves.push({ s, p, n, rx: horiz ? -1.57 + rr(-.6, .6) : rr(-1.2, 1.2), ry: rr(0, 6.28), rz: rr(0, 6.28), k: kk, c: shade(c, mix(.38, 1.15, d) * rr(.85, 1.12)) }); };
   const tree = (s, u, near) => {
-    const P = pile(s).bark, o = pos(s, u).setY(TY(s, u) - .35), H = near ? rr(17, 30) : rr(20, 38), r = near ? rr(.26, .6) : rr(.35, .8), side = u < 0 ? 1 : -1, tone = k.shade(pick([[1.9, 1.85, 1.7], [1.5, 1.35, 1.15], [2.2, 2.05, 1.8]]), rr(.75, 1.1));
+    const P = pile(s).bark, o = pos(s, u).setY(GY(s, u) - .35), H = near ? rr(17, 30) : rr(20, 38), r = near ? rr(.26, .6) : rr(.35, .8), side = u < 0 ? 1 : -1, tone = k.shade(pick([[1.9, 1.85, 1.7], [1.5, 1.35, 1.15], [2.2, 2.05, 1.8]]), rr(.75, 1.1));
     const lean = K.dirR(s).multiplyScalar(near ? side * rr(1, 4.5) : rr(-2, 2)).add(v(rr(-1.5, 1.5), 0, rr(-1.5, 1.5))), hs = near ? [0, .3, .7, 1.3, 2.2, 3.6, H * .32, H * .55, H * .78, H] : [0, 1.2, 3, H * .4, H * .7, H], at = h => { const t = h / H; return o.clone().addScaledVector(UPV, h).addScaledVector(lean, Math.pow(t, 1.6)).add(v(ns(s + h * .22, 1) * .5 * t, 0, ns(s - h * .22, 2) * .5 * t)); };
     // 밑동: 판처럼 뻗은 뿌리가 줄기로 이어진다
     const lob = 3 + (R() * 3 | 0), ph = rr(0, 6.28), fl = near ? rr(1.1, 2.6) : rr(.5, 1.2);
     P.limb(hs.map(at), near ? 20 : 8, (i, a) => { const h = hs[i], b = Math.exp(-h / (.7 + r * 1.2)); return r * (1 - .62 * h / H) * (1 + b * (.2 + fl * Math.pow(.5 + .5 * Math.cos(lob * a + ph + h * .15), 2.2)) + .06 * Math.sin(3 * a + h * .6)); }, i => { const m = 1 - ss(0, .3, hs[i] / H); return [tone[0] * mix(1, .62, m), tone[1] * mix(1, .8, m), tone[2] * mix(1, .52, m)]; });
     const top = at(H), tips = [], lc = shade(pick(GREEN), rr(.85, 1.1));
     for (let i = 0, n = near ? 5 : 4; i < n; i++) { const a = i * 2.4 + rr(-.4, .4), L = rr(2.2, 5), f = at(H * rr(.68, .97)), t = f.clone().add(v(Math.cos(a) * L, rr(1.4, 3.4), Math.sin(a) * L)), m = f.clone().lerp(t, .5).add(v(0, -.35, 0)); P.limb([f, m, t], near ? 6 : 4, j => r * [.3, .2, .06][j], tone); tips.push(t, m); }
-    tips.push(top.clone().add(v(0, 1.2, 0))); const C = at(H * .9), Rr = 5.6;
+    if (near) for (const p of tips) (knots[s / 10 | 0] ||= []).push(p); tips.push(top.clone().add(v(0, 1.2, 0))); const C = at(H * .9), Rr = 5.6;
     for (const t of tips) for (let i = 0; i < (near ? 5 : 3); i++) leaf(s, t.clone().add(v(rr(-2.2, 2.2), rr(-1, 1.5), rr(-2.2, 2.2))), rr(2.4, 4.2), R() < .5, C, Rr, lc);
     if (near) for (let i = 0, n = R() * 3 | 0; i < n; i++) { const c = at(H * rr(.3, .6)).add(v(rr(-1.3, 1.3), 0, rr(-1.3, 1.3))); for (let j = 0; j < 4; j++) leaf(s, c.clone().add(v(rr(-1, 1), rr(-.7, .7), rr(-1, 1))), rr(1.3, 2.4), 0, c, 1.4, lc); }
     if (near) for (let i = 0, n = R() < .6 ? 2 : 1; i < n; i++) {
       const w = K.dirR(s).multiplyScalar(side), f = at(H * rr(.4, .66)), L = rr(4.5, 9), t = f.clone().addScaledVector(w, L).add(K.dirF(s).multiplyScalar(rr(-3, 3))).add(v(0, rr(.5, 2.6), 0)), m = f.clone().lerp(t, .5).add(v(0, rr(.3, 1.1), 0)); if (t.y < ground(s, 0) + 7.5) continue;
-      P.limb([f, m, t], 6, j => r * [.34, .22, .06][j], tone); const C2 = t.clone().lerp(f, .3).add(v(0, -2.4, 0));
+      (knots[s / 10 | 0] ||= []).push(m, t); P.limb([f, m, t], 6, j => r * [.34, .22, .06][j], tone); const C2 = t.clone().lerp(f, .3).add(v(0, -2.4, 0));
       for (let j = 0; j < 9; j++) { const q = rr(.3, 1.1), c = q < .5 ? f.clone().lerp(m, q * 2) : m.clone().lerp(t, q * 2 - 1); leaf(s, c.add(v(rr(-1.6, 1.6), rr(-.5, .8), rr(-1.6, 1.6))), rr(1.6, 2.9), R() < .7, C2, 3.4, lc); }
     }
     if (near && R() < .55) { const t = pick(tips), g0 = ground(s, 0), e = t.clone(); e.y = Math.max(g0 + rr(6, 11), t.y - rr(7, 16)); const m = t.clone().lerp(e, .5).add(v(rr(-.6, .6), 0, rr(-.6, .6))); P.limb([t, m, e], 4, () => .035, [.9, 1, .6]); }
     if (near && R() < .3) { const w = K.dirR(s).multiplyScalar(side), h = rr(3, 7); vine.push({ s, p: o.clone().addScaledVector(w, r * 1.5), n: w, k: r * 4.4, h, up: 1, at, rc: h => r * (1 - .62 * h / H) * (1 + Math.exp(-h / (.7 + r * 1.2)) * (.2 + fl * .3)), c: [1.15, 1.15, .95] }); }
-    if (near) for (let i = 0; i < 3; i++) { const S = s + rr(-1.8, 1.8), U = u + rr(-1.8, 1.8); if (U > left(S) - .5 && U < right(S) + .5) continue; bu.push({ s: S, p: pos(S, U).setY(TY(S, U)), ry: rr(0, 6), k: rr(.8, 1.7), q: pick([5, 5, 2, 0]), c: shade(pick(GREEN), rr(.75, 1.05)) }); }
+    if (near) for (let i = 0; i < 3; i++) { const S = s + rr(-1.8, 1.8), U = u + rr(-1.8, 1.8); if (U > left(S) - .5 && U < right(S) + .5) continue; bu.push({ s: S, p: pos(S, U).setY(GY(S, U)), ry: rr(0, 6), k: rr(.8, 1.7), q: pick([5, 5, 2, 0]), c: shade(pick(GREEN), rr(.75, 1.05)) }); }
   };
   const noTree = (s, u) => { if (BR.some(([c, h]) => Math.abs(s - c) < h + 9)) return true; if (u > 0 && off(s, u - right(s)) > .12) return true; if (u < 0 && wallH(s) > 4) return true; return false; };
   for (let s = 4; s < LL; s += rr(2.2, 4.2)) for (const e of [-1, 1]) {
@@ -152,14 +153,16 @@ export async function build(k, scene, tick) {
   // 머리 위 잎 지붕: 골짜기·다리 위와 결승 빈터는 열어 둔다
   for (let s = 20; s < LL; s += 1.7) {
     const op = Math.max(og(s) > .05 || wallH(s) > 3 ? 1 : 0, BR.some(([c, h]) => Math.abs(s - c) < h + 2) ? .8 : 0, fin(s) * .7, s < 70 ? .6 : 0);
-    for (let i = 0; i < 3; i++) { if (R() < op) continue; const u = rr(left(s) - 5, right(s) + 5), h = rr(14, 23); { const p = pos(s, u).setY(ground(s, 0) + h); leaf(s, p, rr(3, 5.2), 1, p.clone().add(v(0, -2, 0)), 2.2, pick(GREEN)); if (ss(FIN - 150, FIN - 100, s) > (s * 7.13 + i * .37) % 1) leaves.pop(); } }
+    for (let i = 0; i < 3; i++) { if (R() < op) continue; const u = rr(left(s) - 5, right(s) + 5), h = rr(14, 23); { const p = pos(s, u).setY(ground(s, 0) + h); leaf(s, p, rr(3, 5.2), 1, p.clone().add(v(0, -2, 0)), 2.2, pick(GREEN)); if (ss(FIN - 150, FIN - 100, s) > (s * 7.13 + i * .37) % 1) { leaves.pop(); continue; }
+      let b, d = 64; for (let c = (s / 10 | 0) - 1, e = c + 3; c < e; c++) for (const q of knots[c] || []) { const w = q.distanceToSquared(p); if (w < d) { d = w; b = q; } } if (!b) { leaves.pop(); continue; } // 닿을 가지가 없으면 달지 않는다
+      const m = b.clone().lerp(p, .5).add(v(ns(p.x, p.z) * .5, .3 + ns(p.z, p.y) * .4, ns(p.y, p.x) * .5)), w = .06 + Math.sqrt(d) * .008; pile(s).bark.limb([b, m, p], 4, j => w * [1, .7, .35][j], [1.35, 1.2, 1]); (knots[s / 10 | 0] ||= []).push(p); } }
   }
   // 뒤쪽 숲: 둑 위로 빽빽하게 이어지는 나무들
-  for (let s = 0; s < LL; s += 1.5) for (const e of [-1, 1]) { const d = rr(7, 62), S = s + rr(0, 1.5), u = e < 0 ? left(S) - d : right(S) + d; if (noTree(S, u) || fin(S) > .3 && d < 16) continue; back.push({ s: S, p: pos(S, u).setY(TY(S, u) - .4), h: rr(8, 21), row: R() < .6 ? 0 : 1, c: shade(pick([[1.15, 1.35, .9], [.95, 1.25, .85], [1.4, 1.4, .8]]), rr(.75, 1.15)) }); }
+  for (let s = 0; s < LL; s += 1.5) for (const e of [-1, 1]) { const d = rr(7, 62), S = s + rr(0, 1.5), u = e < 0 ? left(S) - d : right(S) + d; if (noTree(S, u) || fin(S) > .3 && d < 16) continue; back.push({ s: S, p: pos(S, u).setY(GY(S, u) - .4), h: rr(8, 21), row: R() < .6 ? 0 : 1, c: shade(pick([[1.15, 1.35, .9], [.95, 1.25, .85], [1.4, 1.4, .8]]), rr(.75, 1.15)) }); }
   // 다리 밑 골짜기: 비탈을 덮은 나무들. 우듬지는 늘 길보다 낮다
-  for (const [c, h] of BR) for (let i = 0; i < 260; i++) { const s = c + rr(-h - 12, h + 12), e = R() < .5 ? -1 : 1, a = rr(2.5, 60), u = e < 0 ? left(s) - a : right(s) + a, y = TY(s, u), H = rr(6, 15), top = ground(s, 0) - 1.2 + ss(8, 30, a) * 3; if (y + H > top) continue; back.push({ s, p: pos(s, u).setY(y - .5), h: H, row: 0, c: shade(pick([[1.05, 1.25, .85], [.85, 1.1, .75], [1.2, 1.25, .75]]), rr(.7, 1.1)) }); }
+  for (const [c, h] of BR) for (let i = 0; i < 260; i++) { const s = c + rr(-h - 12, h + 12), e = R() < .5 ? -1 : 1, a = rr(2.5, 60), u = e < 0 ? left(s) - a : right(s) + a, y = GY(s, u), H = rr(6, 15), top = ground(s, 0) - 1.2 + ss(8, 30, a) * 3; if (y + H > top) continue; back.push({ s, p: pos(s, u).setY(y - .5), h: H, row: 0, c: shade(pick([[1.05, 1.25, .85], [.85, 1.1, .75], [1.2, 1.25, .75]]), rr(.7, 1.1)) }); }
   // 야자와 바나나처럼 잎이 큰 것
-  for (let s = 8; s < LL; s += rr(2.4, 7)) { const e = R() < .5 ? -1 : 1, d = rr(1.3, 8), u = e < 0 ? left(s) - d : right(s) + d; if (noTree(s, u) || fin(s) > .3) continue; const o = pos(s, u).setY(TY(s, u) - .1), c = shade([1, 1, 1], rr(.8, 1.2));
+  for (let s = 8; s < LL; s += rr(2.4, 7)) { const e = R() < .5 ? -1 : 1, d = rr(1.3, 8), u = e < 0 ? left(s) - d : right(s) + d; if (noTree(s, u) || fin(s) > .3) continue; const o = pos(s, u).setY(GY(s, u) - .1), c = shade([1, 1, 1], rr(.8, 1.2));
     if (R() < .45) { const h = rr(2.5, 9), ln = v(rr(-.8, .8), 0, rr(-.8, .8)), at = t => o.clone().add(v(ln.x * t * t, h * t, ln.z * t * t)); pile(s).bark.limb([0, .06, .3, .65, 1].map(at), 9, i => [.24, .15, .12, .105, .12][i], [1.5, 1.35, 1.1]); palms.push({ s, p: at(1), k: rr(2.2, 3.4), n: 13, w: .2, e0: 1.15, e1: 1.9, ry: rr(0, 6), c }); }
     else if (R() < .5) palms.push({ s, p: o, k: rr(1.5, 2.6), n: 9, w: .21, e0: 1.35, e1: 1.5, ry: rr(0, 6), c });
     else { pile(s).bark.limb([o, o.clone().add(v(0, .5, 0)), o.clone().add(v(0, 1.1, 0))], 7, i => [.13, .1, .07][i], [.9, 1.05, .6]); broad.push({ s, p: o.clone().add(v(0, .8, 0)), k: rr(1.7, 2.9), n: 7, w: .15, e0: 1.45, e1: 1.5, ry: rr(0, 6), c }); } }
@@ -168,10 +171,10 @@ export async function build(k, scene, tick) {
     if (bridgeAt(s) || (e > 0 && og(s) > .3 && R() < .85)) continue;
     const far = R() < .42, d = far ? rr(2.6, 24) : rr(.25, 2.8), u = e < 0 ? left(s) - d : right(s) + d; if (s > FIN - 100 && d < 1.2) continue;
     const q = far ? pick([0, 2, 2, 5]) : pick([5, 5, 5, 2, 0, 3]), kk = far ? rr(1.3, 2.9) : q === 5 ? rr(.7, 1.5) : rr(.6, 1.4);
-    bu.push({ s, p: pos(s, u).setY(TY(s, u)), ry: rr(0, 6), k: kk, q, c: shade(pick(GREEN), rr(.75, 1.1)) });
+    bu.push({ s, p: pos(s, u).setY(GY(s, u)), ry: rr(0, 6), k: kk, q, c: shade(pick(GREEN), rr(.75, 1.1)) });
   }
   // 이끼 낀 바위
-  for (let s = 30; s < LL; s += rr(6, 16)) { const e = R() < .5 ? -1 : 1, d = rr(.3, 4), u = e < 0 ? left(s) - d : right(s) + d; if (bridgeAt(s) || (e > 0 && og(s) > .3)) continue; const q = rr(.25, .7) * (R() < .2 ? 1.7 : 1); stones.push({ s, p: pos(s, u).setY(TY(s, u) + q * .12), k: q, c: [.42, .41, .36] }); }
+  for (let s = 30; s < LL; s += rr(6, 16)) { const e = R() < .5 ? -1 : 1, d = rr(.3, 4), u = e < 0 ? left(s) - d : right(s) + d; if (bridgeAt(s) || (e > 0 && og(s) > .3)) continue; const q = rr(.25, .7) * (R() < .2 ? 1.7 : 1); stones.push({ s, p: pos(s, u).setY(GY(s, u) + q * .12), k: q, c: [.42, .41, .36] }); }
   tick();
 
   // 나무뿌리: 길을 가로지르는 굵은 관 (bump와 같은 자리)
@@ -203,8 +206,8 @@ export async function build(k, scene, tick) {
   gate(16, 8.2, 8.2); gate(FIN, -left(FIN) + .7, right(FIN) + .7);
   // 결승 빈터 관중과 밧줄 울타리
   const crowd = [], fence = new Pile();
-  for (const e of [-1, 1]) { let prev = null; for (let s = FIN - 95; s < FIN + 25; s += 3) { const u = (e < 0 ? left(s) : right(s)) + e * 1.3, p = pos(s, u).setY(TY(s, u)); fence.tube(p.clone().setY(p.y - .2), p.clone().setY(p.y + 1.05), .05, .045, [.85, .78, .7], 7); if (prev) fence.tube(prev, p.clone().setY(p.y + .95), .02, .02, [1.5, 1.4, 1.2], 5); prev = p.clone().setY(p.y + .95);
-    for (let i = 0; i < 4; i++) if (R() < .8) { const S = s + rr(0, 3), U = (e < 0 ? left(S) : right(S)) + e * rr(1.9, 5.5); crowd.push({ s: S, p: pos(S, U).setY(TY(S, U)), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0, c: [.82, .82, .8] }); } } }
+  for (const e of [-1, 1]) { let prev = null; for (let s = FIN - 95; s < FIN + 25; s += 3) { const u = (e < 0 ? left(s) : right(s)) + e * 1.3, p = pos(s, u).setY(GY(s, u)); fence.tube(p.clone().setY(p.y - .2), p.clone().setY(p.y + 1.05), .05, .045, [.85, .78, .7], 7); if (prev) fence.tube(prev, p.clone().setY(p.y + .95), .02, .02, [1.5, 1.4, 1.2], 5); prev = p.clone().setY(p.y + .95);
+    for (let i = 0; i < 4; i++) if (R() < .8) { const S = s + rr(0, 3), U = (e < 0 ? left(S) : right(S)) + e * rr(1.9, 5.5); crowd.push({ s: S, p: pos(S, U).setY(GY(S, U)), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0, c: [.82, .82, .8] }); } } }
   add(gi(FIN), fence.geo(), plank, { cast: 1 }); people(gi(FIN), crowd, card(T.people));
 
   // 묶음마다 모으기
@@ -213,7 +216,7 @@ export async function build(k, scene, tick) {
   byG(bu).forEach((l, i) => l.length && bushes(G[i], l)); byG(stones).forEach((l, i) => boulders(G[i], l, stoneM)); byG(vine).forEach((l, i) => ivy(G[i], l)); for (const [i, l] of byG(back).entries()) await trees(G[i], 'leaf', l);
   { const fr = card(frondTex(an), { glow: .9 }), bn = card(bananaTex(an), { glow: 1.1 }); byG(palms).forEach((l, i) => fronds(G[i], l, fr)); byG(broad).forEach((l, i) => fronds(G[i], l, bn)); }
   // 길가에 쌓인 낙엽 더미 같은 풀과 잔돌
-  { let a = 4; for (const c of [...BR.map(([c, h]) => [c - h - 4, c + h + 4]), [LL - 4, LL]]) { span(a, c[0], (g, x, y) => verge(g, x, y, { L: left, R: right, y: (s, u) => u < left(s) || u > right(s) ? Math.max(TY(s, u), ground(s, u)) : ground(s, u), n: 2.6, g: 3.4, q: [5, 3, 3, 5, 3], k: .5, gc: [.95, 1.05, .8], w: .8, c: [.34, .27, .2], cut: 0, skip: (s, e) => e > 0 && og(s) > .3 })); a = c[1]; } }
+  { let a = 4; for (const c of [...BR.map(([c, h]) => [c - h - 4, c + h + 4]), [LL - 4, LL]]) { span(a, c[0], (g, x, y) => verge(g, x, y, { L: left, R: right, y: (s, u) => u < left(s) || u > right(s) ? Math.max(GY(s, u), ground(s, u)) : ground(s, u), n: 2.6, g: 3.4, q: [5, 3, 3, 5, 3], k: .5, gc: [.95, 1.05, .8], w: .8, c: [.34, .27, .2], cut: 0, skip: (s, e) => e > 0 && og(s) > .3 })); a = c[1]; } }
   tick();
 
   // 나뭇잎 사이 비스듬한 빛줄기 (가벼운 판 몇 장)

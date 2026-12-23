@@ -72,7 +72,7 @@ export async function build(k, scene, tick) {
     return [r + .7 + (j ? far(s, 1, A) : -.5), j ? y : y - .16, ...rockC(s, y - g0, 1 - .3 * ss(0, 300, -h))]; // 첫 줄은 길 밑으로 밀어 넣어 틈으로 하늘이 비치지 않게 한다
   };
   // 길 가까운 비탈은 붉은 모래흙, 멀리는 숲 무늬
-  const NS = 10, hN = big(G[3], tri({ c: T.cliff_c, n: T.cliff_n, k: .055, bump: 1.7, hue: .9, top: { c: T.sand_c, n: T.sand_n, k: .3, tint: [.95, .9, .92] } }), 0, L, 2, NS, sideR), hF = big(G[3], tri({ c: T.cliff_c, n: T.cliff_n, k: .055, bump: 1.7, hue: .9, top: forest }), 0, L, 2, NR - NS + 1, (s, j) => sideR(s, j + NS - 1)), onR = (s, a) => (a < far(s, 1, 300 * ((NS - 1) / (NR - 1)) ** 2) ? hN : hF)(s, right(s) + .7 + a); tick(); // 그물눈 위의 높이
+  const NS = 10, hN = big(G[3], tri({ c: T.cliff_c, n: T.cliff_n, k: .055, bump: 1.7, hue: .9, top: { c: T.sand_c, n: T.sand_n, k: .3, tint: [.95, .9, .92] } }), 0, L, 2, NS, sideR), hF = big(G[3], tri({ c: T.cliff_c, n: T.cliff_n, k: .055, bump: 1.7, hue: .9, top: forest }), 0, L, 2, NR - NS + 1, (s, j) => sideR(s, j + NS - 1)), onR = (s, a) => { const u = right(s) + .7 + a; return (u < sideR(s, NS - 1)[0] ? hN : hF)(s, u); }; tick(); // 그물눈 위의 높이
   // 점프대: 흙을 다져 쌓은 둔덕
   const toes = [];
   for (const r of K.RAMPS) {
@@ -115,8 +115,8 @@ export async function build(k, scene, tick) {
       const l = left(s) - .7, H = Ht(s), d = rr(5, 50), y = ground(s, l) + H + (d < 14 ? (d - 4.5) / 9.5 * 2.5 : 2.5 + (d - 14) / 36 * 7.5) - .3, e = { s, p: pos(s, l - far(s, -1, d)).setY(y), c: k.shade([1.05, 1.05, .8], rr(.75, 1.15)) };
       if (d > 8 || R() < .4) wood[grp(s)].push({ ...e, h: rr(5, 12), row: R() < .35 ? 0 : 1 }); else bu[grp(s)].push({ ...e, ry: rr(0, 6), k: rr(1.4, 3), q: R() < .6 ? 0 : 2 });
     } else { // 벽의 층계참과 틈에 난 마른 덤불
-      const w = wallP(s, 5 + (R() * (NW - 9) | 0)); if (ovk(s) > .3 || w[1] - ground(s, left(s)) < 1.2) continue;
-      bu[grp(s)].push({ s, p: pos(s, w[0] + .12).setY(w[1] - .1), ry: rr(0, 6), k: rr(.35, 1), q: R() < .5 ? 1 : 3, c: k.shade([1.25, 1.1, .8], rr(.75, 1.1)) });
+      const w = wallP(s, 5 + (R() * (NW - 9) | 0)); const y = base(s) + w[1]; if (ovk(s) > .3 || y - ground(s, left(s)) < 1.2) continue;
+      bu[grp(s)].push({ s, p: pos(s, w[0] + .12).setY(y - .1), ry: rr(0, 6), k: rr(.35, 1), q: R() < .5 ? 1 : 3, c: k.shade([1.25, 1.1, .8], rr(.75, 1.1)) });
     }
   }
   // 낭떠러지가 없는 출발·결승 옆 비탈: 덤불과 마른 풀, 드문드문 나무

@@ -31,7 +31,7 @@ export const def = {
 
 export async function build(k, scene, tick) {
   await k.need('keep_c keep_n wall_c wall_n lime_c lime_n cobble_c cobble_n plaster_c stucco_n slate_c slate_n plank_c plank_n wood_c wood_n hill_c hill_n ivy');
-  const { T, add, tri, flat, card, ribbon, Pile, frameAt, inst, people, bushes, boulders, verge, trees, ivy, pane, bill } = k;
+  const { T, add, tri, flat, card, ribbon, Pile, frameAt, inst, people, bushes, boulders, verge, trees, ivy, pane, bill, grid } = k;
   const R = K.rnd(9137), rr = (a, b) => a + (b - a) * R(), V2 = (a, b) => new THREE.Vector2(a, b);
   const GR = [[0, 450, -1e9, 560], [450, ZZ.sc, 200, 1010], [ZZ.sc, ZZ.bre, 640, 1560], [ZZ.bre, 1850, 1160, 2000], [1850, 1e9, 1560, 1e9]];
   const G = [...GR, 0].map(() => { const g = new THREE.Group(); scene.add(g); return g; }), FAR = G[GR.length];
@@ -228,7 +228,7 @@ export async function build(k, scene, tick) {
     // 점프대: 무너진 끝에 걸쳐 놓은 판자
     rib(deckF, ZZ.ramp - 17, ZZ.ramp, .5, 7, (s, j, i) => { const u = mix(-3.6, 3.6, j / 6), t = .85 + .25 * Math.abs(ns(i * .61, 5)); return [u, ground(s, u) + .05, 1.15 * t, 1.08 * t, .98 * t]; }, { cast: 1 });
     { const s = ZZ.ramp - .2, F = FR(s, 0, ground(s, 0) - base(s)), W = [.6, .5, .42]; for (const x of [-3.3, -1.1, 1.1, 3.3]) at(s).wood.box(F, x - .14, x + .14, -3.4, .1, -.14, .14, W); at(s).wood.box(F, -3.7, 3.7, -.2, .05, -.12, .12, W); }
-    for (let i = 0; i < 26; i++) { const s = rr(ZZ.ramp - 1, ZZ.gape + 1), u = rr(-4, 4); addRub(s, u, rr(.4, 1.3), ground(s, 0) - rr(14, 60)); }
+    for (let i = 0; i < 26; i++) { const s = rr(ZZ.ramp - 1, ZZ.gape + 1), u = rr(-4, 4) * 2.6; addRub(s, u, rr(.7, 2.3)); rub.at(-1).fall = rr(.1, .5); } // 무너져 내린 돌은 골짜기 바닥에 쌓인다. 높이는 땅을 만든 뒤 far()에서 맞춘다
     for (let i = 0; i < 18; i++) { const s = rr(a, b), e = R() < .5 ? -1 : 1, E = e > 0 ? right(s) : left(s); addIvy(s, E + e * .68, ground(s, E) - .1, rr(1.6, 3), rr(1.4, 5), e); }
     // 다리 양쪽 골짜기 비탈
     const mists = []; for (let i = 0; i < 22; i++) mists.push([pos(rr(a, b), rr(-90, 90), -rr(40, 70)), rr(14, 30), rr(.12, .28)]); bill(G[2], mists, 0, [.72, .76, .8]);
@@ -286,7 +286,8 @@ export async function build(k, scene, tick) {
     const H = (x, z) => { let d2 = 1e18, b = 0, dp = 0; for (const q of smp) { const dx = x - q[0], dz = z - q[1], e = dx * dx + dz * dz; if (e < d2) { d2 = e; b = q[2]; dp = q[3]; } } const d = Math.sqrt(d2), hills = b - 215 + fbm(x * .0011 + 3, z * .0011, 5) * mix(40, 280, ss(200, 2600, d)) + ss(500, 2600, d) * 520 + Math.abs(fbm(x * .003, z * .003, 3)) * 50, ridge = b - dp - .5 * d + fbm(x * .008, z * .008, 3) * 14 * ss(20, 140, d); return Math.min(Math.max(hills, ridge), b - dp - .2 * d + ss(150, 500, d) * 1e5); };
     const S = 7000, n = 96, mg = new THREE.PlaneGeometry(S, S, n, n).rotateX(-Math.PI / 2), A = mg.attributes.position, uv = mg.attributes.uv, col = new Float32Array(A.count * 3);
     for (let i = 0; i < A.count; i++) { const x = A.getX(i) + cen.x, z = A.getZ(i) + cen.z; A.setY(i, H(x, z)); uv.setXY(i, x / 170, z / 170); }
-    mg.computeVertexNormals(); const N = mg.attributes.normal;
+    mg.computeVertexNormals(); const N = mg.attributes.normal, lay = grid(n, n, (i, j) => A.getY(j * (n + 1) + i)), HM = (x, z) => lay((x - cen.x + S / 2) / S * n, (z - cen.z + S / 2) / S * n); // 그려진 땅의 높이
+    for (const e of rub) if (e.fall) e.p.y = HM(e.p.x, e.p.z) - e.k * e.fall;
     for (let i = 0; i < A.count; i++) { const st = ss(.8, .55, N.getY(i)), w = .85 + fbm(A.getX(i) * .004, A.getZ(i) * .004, 3) * .5; col.set([mix(.7, .8, st) * w, mix(.7, .78, st) * w, mix(.6, .72, st) * w], i * 3); }
     mg.setAttribute('color', new THREE.BufferAttribute(col, 3));
     const tm = add(g, mg, tri({ c: T.lime_c, n: T.lime_n, k: .02, bump: 1.6, top: { ...forest, k: 1 / 78, tint: [.95, 1, .78] } }), { rec: false }); tm.position.set(cen.x, 0, cen.z); tm.updateMatrix();
@@ -294,12 +295,12 @@ export async function build(k, scene, tick) {
     const fp = new Pile(), D = pos(K.L, 0).sub(pos(0, 0)).setY(0).normalize(), Q = v(-D.z, 0, D.x), o0 = pos(700, 0), TW = [.95, .93, .9];
     const tw = (p, r, h, cone) => { fp.tube(p.clone().setY(p.y - 20), p.clone().setY(p.y + h), r, r * .95, TW, 12); fp.tube(p.clone().setY(p.y + h), p.clone().setY(p.y + h + 1.5), r * 1.12, r * 1.12, TW, 12); if (cone) fp.tube(p.clone().setY(p.y + h + 1.2), p.clone().setY(p.y + h + r * 2.6), r * 1.2, .05, [1.5, 1.45, 1.45], 12); else for (let i = 0; i < 10; i++) { const a = i / 10 * 6.28, q = p.clone().add(v(Math.cos(a) * r * 1.05, h + 1.5, Math.sin(a) * r * 1.05)); fp.box({ P: (x, y, z) => q.clone().add(v(x, y, z)) }, -.8, .8, 0, 1.6, -.8, .8, TW); } };
     const spot0 = (f, r) => { const p = o0.clone().addScaledVector(D, f).addScaledVector(Q, r); p.y = H(p.x, p.z) - 3; return p; }, spot = (f, r) => { let b = null; for (let i = 0; i < 14; i++) { const p = spot0(f + rr(-140, 140), r + rr(-140, 140)); if (!b || p.y > b.y) b = p; } return b; };
-    const TP = []; for (const [f, r, rad, h, c] of [[700, 520, 9, 48, 1], [1300, 650, 10, 54, 1], [2100, -480, 10, 58, 1], [400, -600, 8, 44, 0], [2600, 600, 9, 50, 1], [1000, -800, 8, 46, 1], [1900, 900, 11, 52, 0], [2900, -200, 9, 50, 0]]) { const p = spot(f, r); TP.push(p); tw(p, rad, h, c); if (R() < .7) { const q = p.clone().addScaledVector(Q, rr(30, 50) * (R() < .5 ? -1 : 1)).addScaledVector(D, rr(-25, 25)); q.y = H(q.x, q.z) - 3; tw(q, rad * .7, h * .7, 1 - c); const Fm = { P: (x, y, z) => p.clone().lerp(q, x).add(v(0, y, 0)).addScaledVector(q.clone().sub(p).normalize().cross(v(0, 1, 0)), z) }; fp.box(Fm, 0, 1, -16, h * .45, -1.6, 1.6, TW); } }
+    const TP = []; for (const [f, r, rad, h, c] of [[700, 520, 9, 48, 1], [1300, 650, 10, 54, 1], [2100, -480, 10, 58, 1], [400, -600, 8, 44, 0], [2600, 600, 9, 50, 1], [1000, -800, 8, 46, 1], [1900, 900, 11, 52, 0], [2900, -200, 9, 50, 0]]) { const p = spot(f, r); p.y = HM(p.x, p.z) - 3; TP.push(p); tw(p, rad, h, c); if (R() < .7) { const q = p.clone().addScaledVector(Q, rr(30, 50) * (R() < .5 ? -1 : 1)).addScaledVector(D, rr(-25, 25)); q.y = HM(q.x, q.z) - 3; tw(q, rad * .7, h * .7, 1 - c); const Fm = { P: (x, y, z) => p.clone().lerp(q, x).add(v(0, y, 0)).addScaledVector(q.clone().sub(p).normalize().cross(v(0, 1, 0)), z) }; fp.box(Fm, 0, 1, -16, h * .45, -1.6, 1.6, TW); } }
     add(g, fp.geo(), M.block, { rec: false });
     const haze = []; for (let i = 0; i < 18; i++) { const p = spot0(rr(200, 2600), rr(-1300, 1300)); p.y += rr(15, 45); haze.push([p, rr(60, 110), rr(.05, .12)]); } bill(g, haze, 0, [.7, .74, .78]);
     // 아랫마을 둘레 비탈의 지붕들
     const unit = new Pile(), ONE = [1, 1, 1], RF = [.55, .3, .22]; unit.box({ P: v }, -.5, .5, -1.2, 1, -.5, .5, ONE); unit.quad(v(-.58, .98, .6), v(.58, .98, .6), v(.58, 1.55, 0), v(-.58, 1.55, 0), RF); unit.quad(v(.58, .98, -.6), v(-.58, .98, -.6), v(-.58, 1.55, 0), v(.58, 1.55, 0), RF);
-    const spots = []; for (let i = 0; i < 900 && spots.length < 260; i++) { const s = rr(ZZ.bre + 20, K.L), e = R() < .5 ? -1 : 1, d = rr(22, 170), u = (e < 0 ? left(s) : right(s)) + e * d, p = pos(s, u); p.y = H(p.x, p.z) - 1; if (smp.every(q => (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2 > 17 * 17)) spots.push(p); }
+    const spots = []; for (let i = 0; i < 900 && spots.length < 260; i++) { const s = rr(ZZ.bre + 20, K.L), e = R() < .5 ? -1 : 1, d = rr(22, 170), u = (e < 0 ? left(s) : right(s)) + e * d, p = pos(s, u); p.y = HM(p.x, p.z) - .3; if (smp.every(q => (q[0] - p.x) ** 2 + (q[1] - p.z) ** 2 > 17 * 17)) spots.push(p); }
     inst(g, unit.geo(), tri({ c: T.plaster_c, n: T.stucco_n, k: .4, hue: .5 }), spots.length, (d, i) => { const q = rr(6, 10), w = rr(1.3, 1.9); d.position.copy(spots[i]); d.rotation.set(0, rr(0, 6.28), 0); d.scale.set(q * rr(.9, 1.4), rr(4.5, 8), q); return [1.0 * w, .92 * w, .8 * w]; });
   }
 }
