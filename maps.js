@@ -9,6 +9,7 @@ export const MAPS = [
   { id: 'jungle', name: '밀림', stars: 3, load: () => import('./maps/bike/jungle.js') },
   { id: 'castle', name: '고성', stars: 3, load: () => import('./maps/bike/castle.js') },
   { id: 'redcliff', name: '붉은 절벽', stars: 3, load: () => import('./maps/bike/redcliff.js') },
+  { id: 'redcliff2', name: '아침 절벽', stars: 3, load: () => import('./maps/bike/redcliff2.js') },
   { id: 'fjordcoast', name: '피오르 해안', stars: 3, load: two('fjordcoast', () => import('./maps/bike/fjord.js'), () => import('./maps/bike/coast.js'), { rock: [.55, .58, .6] }) },
   { id: 'canyon', name: '사막 노을', stars: 4, load: two('canyon', () => import('./maps/bike/desert.js'), () => import('./maps/bike/dusk.js'), { rock: [.85, .5, .36] }) },
   { id: 'firesnow', name: '눈과 불', stars: 4, load: two('firesnow', () => import('./maps/bike/serpent.js'), () => import('./maps/bike/volcano.js'), { rock: [.5, .5, .52] }) },
