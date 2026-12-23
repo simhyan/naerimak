@@ -587,7 +587,7 @@ function go() { if (state === 'load') return; audioStart(); askTilt(); full(); t
 // 처음 화면: 자전거 게임으로 가거나 이 서킷 메뉴로 돌아온다
 $('#start').onclick = () => go(); $('#again').onclick = () => go();
 $('#back2').onclick = () => { if (state !== 'end') return; state = 'menu'; reset(); mode(''); };
-$('#games [data-g=bike]').onclick = () => { localStorage.setItem('naerimak-game', 'bike'); location.href = './?game=bike'; }; localStorage.setItem('naerimak-game', 'circuit');
+$('#games [data-g=bike]').onclick = () => { localStorage.setItem('naerimak-game', 'bike'); location.href = './?game=bike'; }; $('#games [data-g=gun]').onclick = () => { localStorage.setItem('naerimak-game', 'gun'); location.href = './?game=gun'; }; localStorage.setItem('naerimak-game', 'circuit');
 document.querySelector('.sub').textContent = `${MD.name} · ${LAPS}바퀴 · 8대${ARC ? ' · 아케이드' : ''}`; if (ARC) { body.classList.add('arc'); $('.how').innerHTML = '왼쪽·오른쪽을 눌러 핸들 · 가운데를 누르고 꺾으면 드리프트<br>불꽃 단추를 누르면 부스터'; $('#brk span').textContent = '드리프트'; $('#brk').setAttribute('aria-label', '드리프트'); }
 // 서킷 고르기: 길을 처음부터 다시 지어야 하니 페이지를 새로 연다
 { const sg = $('#cmaps'); for (const c of CIRCUITS) { const b = document.createElement('button'); b.textContent = c.name; if (c === CM) b.className = 'on'; b.onclick = () => { if (c === CM || state !== 'menu') return; localStorage.setItem('circuit-map', c.id); location.href = `race.html?map=${c.id}`; }; sg.append(b); } }

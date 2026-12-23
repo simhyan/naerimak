@@ -28,9 +28,9 @@ export function makeRoom(G) {
       if (m.t === 'st') { const s = slotOf(id); if (s === undefined) return; m.p = s; G.apply(s, m); net.all(m, id); }
       return;
     }
-    if (m.t === 'list') { players = m.players; mySlot = players.find(p => p.pid === net.pid)?.slot ?? 0; draw(); if (G.state() === 'menu' || G.state() === 'load') G.load(m.map, m.diff, true); return; }
+    if (m.t === 'list') { players = m.players; mySlot = players.find(p => p.pid === net.pid)?.slot ?? 0; draw(); if (G.state() === 'menu' || G.state() === 'load') G.load(m.map, m.diff, true, m.gun); return; }
     if (m.t === 'full') { net.close(); onFail('방이 꽉 찼어요 (6명).'); return; }
-    if (m.t === 'load') { pend = null; loading = true; G.load(m.map, m.diff).then(() => { loading = false; net.send({ t: 'ready', race: m.race }); if (pend) { const s = pend; pend = null; G.start(s); } }); return; }
+    if (m.t === 'load') { pend = null; loading = true; G.load(m.map, m.diff, false, m.gun).then(() => { loading = false; net.send({ t: 'ready', race: m.race }); if (pend) { const s = pend; pend = null; G.start(s); } }); return; }
     if (m.t === 'start') { if (loading || G.state() === 'load') pend = m.slots; else G.start(m.slots); return; }
     if (m.t === 'st') G.apply(m.p, m);
     if (m.t === 'menu') G.toMenu();
