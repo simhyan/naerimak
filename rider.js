@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { clone as cloneSkin } from 'three/addons/utils/SkeletonUtils.js';
+import { makeMoto } from './moto.js';
 const V3 = THREE.Vector3, Q4 = THREE.Quaternion, v = (x, y, z) => new V3(x, y, z), UP = v(0, 1, 0), X = v(1, 0, 0), q1 = new Q4(), q2 = new Q4(), q3 = new Q4(), q4 = new Q4();
 const clamp = (a, b, c) => Math.max(b, Math.min(c, a));
 // 색, 금속, 거칠기를 꼭짓점마다 담아 한 재질로 그린다
@@ -141,7 +142,10 @@ function numbers() {
   return new THREE.CanvasTexture(c);
 }
 let parts; const blobT = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d'), q = g.createRadialGradient(32, 32, 2, 32, 32, 31); q.addColorStop(0, 'rgba(0,0,0,.9)'); q.addColorStop(.5, 'rgba(0,0,0,.55)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
-export function makeRider(src, look, mine) {
+let moto; const HOLD = v(-.235, 1.47, .5), gd = v(0, 0, 0), gx = v(0, 0, 0), gy = v(0, 0, 0), gm = new THREE.Matrix4();
+// gun: 총격전. 산악 오토바이를 타고, armed면 오른손에 총을 든다
+export function makeRider(src, look, mine, gun = false, armed = false) {
+  if (gun && !moto) { const M = makeMoto(paint); const low = r => mergeGeometries([paint(new THREE.TorusGeometry(r - .045, .045, 6, 22).rotateY(Math.PI / 2), '#101113', 0, .94), ...[0, 1, 2].map(i => paint(box(.012, r * 1.6, .02, 0, 0, 0, i * 1.047), '#a9b0b6', .8, .35))]); moto = { M, f: M.wheelF(), r: M.wheelR(), g: M.gun(), lf: low(M.WR), lr: low(.33), ghost: new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }) }; } const MT = gun ? moto.M : null; // low: 먼 선수 바퀴와 그림자용
   parts ||= { wheel: wheel(), bib: numbers(), blob: new THREE.MeshBasicMaterial({ map: blobT(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }) };
   const g = new THREE.Group(), man = cloneSkin(src), b = {}, put = (geo, o) => { const m = new THREE.Mesh(geo, partMat); m.castShadow = true; m.receiveShadow = mine; o.add(m); return m; };
   const body = new THREE.Group(); g.add(body); man.scale.setScalar(.98); body.add(man); man.traverse(o => { if (/^Bip01/.test(o.name)) b[o.name.replace(/^Bip01[ _]/, '').replace(/[ _]/g, '_')] = o; }); g.updateMatrixWorld(true);
@@ -216,9 +220,9 @@ export function makeRider(src, look, mine) {
         }`).replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.36,armor);');
     };
   });
-  const bind = {}; for (const k in b) bind[k] = [b[k].quaternion.clone(), b[k].position.clone()]; const rest = man.position.clone();
-  put(frame(look.bike), g); const bar = new THREE.Group(); bar.position.copy(STEER); g.add(bar); const turner = new THREE.Group(); bar.add(turner); put(bars(mine), turner);
-  const fw = put(parts.wheel, turner), bw = put(parts.wheel, g); fw.position.copy(AX).sub(STEER); bw.position.copy(BX); const hat = put(helmet(look.helmet, look.top), body);
+  const aimS = { d: v(0, 0, 1), rec: 0, low: 0, on: !!armed }, bind = {}; for (const k in b) bind[k] = [b[k].quaternion.clone(), b[k].position.clone()]; const rest = man.position.clone();
+  put(MT ? MT.frame(look.top === '#1b1d22' ? '#b3161d' : look.top) : frame(look.bike), g); const bar = new THREE.Group(); bar.position.copy(STEER); g.add(bar); const turner = new THREE.Group(); bar.add(turner); put(MT ? MT.bars(mine) : bars(mine), turner);
+  const fw = put(MT ? moto.f : parts.wheel, turner), bw = put(MT ? moto.r : parts.wheel, g), R0 = MT ? MT.WR : WR; fw.position.copy(MT ? MT.AX : AX).sub(STEER); bw.position.copy(MT ? MT.BX : BX); if (MT) for (const [w, l] of [[fw, moto.lf], [bw, moto.lr]]) { w.castShadow = false; const s = new THREE.Mesh(l, moto.ghost); s.castShadow = true; w.add(s); } if (MT && !mine) turner.children[0].castShadow = false; const piece = MT && armed ? put(moto.g, body) : null; const hat = put(helmet(look.helmet, look.top), body);
   const blob = new THREE.Mesh(new THREE.PlaneGeometry(.95, 2.1).rotateX(-Math.PI / 2), parts.blob); blob.renderOrder = 1;
   // ── 관절 ──
   const loc = (n, o) => body.worldToLocal(b[n].getWorldPosition(o || v(0, 0, 0)));
@@ -231,15 +235,25 @@ export function makeRider(src, look, mine) {
     for (const k in bind) b[k].quaternion.copy(bind[k][0]);
     man.position.copy(rest); g.updateMatrixWorld(true);
   }
+  // 오른손으로 총을 든다. aimS.d는 자전거 기준 총 방향, rec은 반동, low는 장전할 때 내린 정도
+  function hold() {
+    gd.copy(aimS.d).normalize(); gd.y += aimS.rec * .16 - aimS.low * .75; gd.x += aimS.low * .35; gd.normalize(); gx.crossVectors(UP, gd).normalize(); gy.crossVectors(gd, gx);
+    const h = HOLD.clone().addScaledVector(gd, .06 - aimS.rec * .055); h.y -= aimS.low * .13; h.x += gd.x * .16; piece.position.copy(h); piece.quaternion.setFromRotationMatrix(gm.makeBasis(gx, gy, gd)); if (aimS.low) piece.rotateZ(-aimS.low * .5);
+    reach('R_UpperArm', 'R_Forearm', 'R_Hand', AL, h.clone().addScaledVector(gd, -.082).addScaledVector(gx, -.012), v(-.75, -.8, -.2)); aim('R_Hand', 'R_Finger2', gd.clone().addScaledVector(gx, .12));
+    { const a = loc('R_Finger1').sub(loc('R_Finger4')).normalize(), f = loc('R_Finger2').sub(loc('R_Hand')).normalize(), want = gy.clone().addScaledVector(f, -f.dot(gy)).normalize(), c = v(0, 0, 0).crossVectors(a, want); turn('R_Hand', f, Math.atan2(c.dot(f), a.dot(want))); }
+    for (const k in b) if (k.startsWith('R_Finger')) { const i = k.slice(8), t = i[0] === '0'; q1.setFromAxisAngle(v(0, 0, 1), t ? -.35 : i.length === 1 ? (i === '1' ? .35 : 1.0) : (i[0] === '1' ? .55 : 1.25)); b[k].quaternion.copy(bind[k][0]).multiply(q1); }
+  }
   function pose(st, cr, ln, force) {
-    if (!force && Math.abs(st - last[0]) < .008 && Math.abs(cr - last[1]) < .012 && Math.abs(ln - last[2]) < .01) return; last = [st, cr, ln];
+    if (!force && Math.abs(st - last[0]) < .008 && Math.abs(cr - last[1]) < .012 && Math.abs(ln - last[2]) < .01) return; last = [st, cr, ln]; if (piece) piece.visible = aimS.on;
     turner.rotation.set(0, -st, 0); reset();
-    const hip = v(-ln * .12, 1.06 - cr * .17, -.4 - cr * .1); turn('Pelvis', X, .62 + cr * .16); man.position.add(hip.clone().sub(loc('Pelvis'))); g.updateMatrixWorld(true); turn('Spine', X, .22 + cr * .1); turn('Spine1', X, .14); turn('Spine2', X, .05); turn('Spine1', v(0, 0, 1), ln * .12); turn('Neck', X, -.35 - cr * .12); turn('Head', X, -.5 - cr * .15); turn('Head', UP, -st * .7);
+    const hip = MT ? v(-ln * .1, 1.02 - cr * .12, -.36 - cr * .1) : v(-ln * .12, 1.06 - cr * .17, -.4 - cr * .1); turn('Pelvis', X, .62 + cr * .16); man.position.add(hip.clone().sub(loc('Pelvis'))); g.updateMatrixWorld(true); turn('Spine', X, .22 + cr * .1); turn('Spine1', X, .14); turn('Spine2', X, .05); turn('Spine1', v(0, 0, 1), ln * .12); turn('Neck', X, -.35 - cr * .12); turn('Head', X, -.5 - cr * .15); turn('Head', UP, -st * .7);
     for (const [s, e] of [['L', 1], ['R', -1]]) {
+      if (e < 0 && piece && aimS.on) hold(); else {
       const h = body.worldToLocal(turner.localToWorld(v(e * .305, .118, .006))); reach(s + '_UpperArm', s + '_Forearm', s + '_Hand', AL, h.clone().add(v(e * .012, .012, -.062)), v(e * .55, -.95, -.35)); aim(s + '_Hand', s + '_Finger2', v(-e * .05, -.38, 1));
       { const a = loc(s + '_Finger1').sub(loc(s + '_Finger4')).normalize(), f = loc(s + '_Finger2').sub(loc(s + '_Hand')).normalize(), want = v(-e, .0, 0).addScaledVector(f, e * f.x).normalize(), c = v(0, 0, 0).crossVectors(a, want); turn(s + '_Hand', f, Math.atan2(c.dot(f), a.dot(want))); } // 손등이 위로 오게
       for (const k in b) if (k.startsWith(s + '_Finger')) { const i = k.slice(8), t = i[0] === '0'; q1.setFromAxisAngle(v(0, 0, 1), t ? -.35 : i.length === 1 ? (i === '1' ? .45 : .95) : (i[0] === '1' ? .75 : 1.2)); b[k].quaternion.copy(bind[k][0]).multiply(q1); }
-      reach(s + '_Thigh', s + '_Calf', s + '_Foot', LL, v(e * .145, BB.y + .115, BB.z + (e < 0 ? .17 : -.17) - .075), v(e * .55, .1, 1)); aim(s + '_Foot', s + '_Toe0', v(e * .12, -.42, 1));
+      }
+      reach(s + '_Thigh', s + '_Calf', s + '_Foot', LL, MT ? v(e * .2, .475, -.19) : v(e * .145, BB.y + .115, BB.z + (e < 0 ? .17 : -.17) - .075), v(e * .55, .1, 1)); aim(s + '_Foot', s + '_Toe0', v(e * .12, -.42, 1));
     }
     g.updateMatrixWorld(true); fitHelmet();
   }
@@ -251,6 +265,7 @@ export function makeRider(src, look, mine) {
     hat.rotateX(.12);
   }
   function crash(t, down) {
+    if (piece) piece.visible = false;
     last = [Infinity, Infinity, Infinity]; reset();
     const curl = down ? 0 : .12 + .34 * Math.sin(5 * t);
     turn('Spine', X, curl * .45); turn('Spine1', X, curl * .35); turn('Spine2', X, curl * .2);
@@ -277,5 +292,5 @@ export function makeRider(src, look, mine) {
   function flail(t) { crash(t, false); }
   function lying(t = 0) { crash(t, true); }
   pose(0, 0, 0, true);
-  return { g, hat, blob, pose, body, flail, lying, cut, spin(d) { const a = d / WR; fw.rotation.x += a; bw.rotation.x += a; }, head(on) { hat.visible = on; cut.value = on ? 0 : 1; } };
+  let farNow = false; return { far(x) { if (!MT || x === farNow) return; farNow = x; fw.geometry = x ? moto.lf : moto.f; bw.geometry = x ? moto.lr : moto.r; }, g, hat, blob, pose, aimS, piece, MUZZLE: MT?.MUZZLE, body, flail, lying, cut, spin(d) { const a = d / R0; fw.rotation.x += a; bw.rotation.x += a; }, head(on) { hat.visible = on; cut.value = on ? 0 : 1; } };
 }

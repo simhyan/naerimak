@@ -8,4 +8,5 @@
 피오르 찻길 아스팔트 결: Poly Haven asphalt_02 (CC0), 손발박자에서 가져옴
 흙 경기장 흙바닥과 바퀴 자국 무늬: Poly Haven dirt_floor, muddy_tracks, moon_track_01 (CC0). 하늘: Poly Haven Kloofendal 48d (CC0)
 서킷의 하늘·아스팔트·잔디·기와·돌담 무늬와 나무: Poly Haven (CC0)
+총격전 폭발·부딪힘·엔진 소리: 우리동네에서 가져옴 (원 출처 OpenGameArt / CC0). 괴물 넷, 오토바이, 총 모형과 총소리·울음소리: 새로 만듦
 3D 엔진: three.js (MIT)
