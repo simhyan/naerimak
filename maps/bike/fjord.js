@@ -42,11 +42,13 @@ export async function build(k, scene, tick) {
   // ── 길과 양옆 땅 ──
   const kav = new Float32Array(L + 2); { const c = []; for (let s = 0; s <= L + 1; s++) c.push(K.curv(s)); for (let s = 0; s <= L + 1; s++) { let a = 0, n = 0; for (let q = -60; q <= 60; q += 4) { a += c[clamp(s + q, 0, L + 1)]; n++; } kav[s] = a / n; } }
   const ext = (s, sd) => { const q = kav[clamp(Math.round(s), 0, L + 1)] * sd; return q > 0 ? clamp(.6 / q, 25, 700) : 700; }, far = (s, sd, A) => { const e = ext(s, sd); return e * Math.tanh(A / e); };
+  // 마을 뒤 언덕이 끝나는 거리: 둘레에서 가장 좁은 데에 맞춰 천천히 바뀐다
+  const rim = new Float32Array(L + 2); { const m = []; for (let s = 0; s <= L + 1; s++) { let a = 700; for (let q = -150; q <= 150; q += 10) a = Math.min(a, ext(s + q, -1)); m.push(a); } for (let s = 0; s <= L + 1; s++) { let a = 0, n = 0; for (let q = -90; q <= 90; q += 6) { a += m[clamp(s + q, 0, L + 1)]; n++; } rim[s] = clamp(a / n, 85, 210); } }
   const leftY = (s, A) => {
-    const g0 = ground(s, left(s) - .7), n = fbm(s * .006, A * .007 + 3, 4), a = w0(s, A), b = w1(s, A), c = w2(s, A);
+    const D = A - rim[clamp(Math.round(s), 0, L + 1)] * (1 + .22 * ns(s * .013, 6.2)), g0 = ground(s, left(s) - .7), n = fbm(s * .006, A * .007 + 3, 4), a = w0(s, A), b = w1(s, A), c = w2(s, A);
     const yP = g0 + 1 * ss(0, 2, A) + A * .42 + n * 30 * ss(15, 150, A) + fbm(s * .03, A * .03, 3) * 3 * ss(3, 30, A);
     const yR = g0 - .3 * ss(0, 1.2, A) - Math.max(0, A - 1) * .85 + fbm(s * .02, A * .02 + 7, 3) * 8 * ss(4, 60, A);
-    const yV = g0 + .5 * ss(0, 2, A) + A * .16 + Math.max(0, A - 70) * .7 + n * 40 * ss(60, 250, A);
+    const yV = g0 + .5 * ss(0, 2, A) + A * .16 + Math.max(0, A - 70) * .7 + n * 40 * ss(60, 250, A) - (D > 0 ? 1.75 * D * D / (D + 55) - fbm(s * .03, A * .012 + 5, 3) * 34 * ss(0, 60, D) : 0);
     return Math.max(SEA - 8, a * yP + b * yR + c * yV);
   };
   const rightY = (s, A) => {
@@ -75,7 +77,8 @@ export async function build(k, scene, tick) {
     return [r + .7 + far(s, 1, A), y, ...land(s, A, y, 1)];
   };
   hL = big(G[3], landM, 0, L, 1.5, NL + 1, (s, j) => { if (j < NL) return sideL(s, j); const u = left(s) - .7 + rag(s, 1), y = ground(s, u) - .1; return [u, y, ...land(s, 0, y, -1)]; });
-  hR = big(G[3], landM, 0, L, 2, NR, sideR); tick();
+  hR = big(G[3], landM, 0, L, 2, NR + 1, (s, j) => { const r = sideR(s, Math.max(0, j - 1)); if (!j) { r[0] += .02; r[1] -= .45; } return r; }); // 첫 줄은 길 밑으로 접어 넣어 틈을 막는다
+  tick();
   // 찻길(고개·마을): 바랜 아스팔트. 마을은 젖어 번들거린다. 능선은 흙 외길
   const REP = new THREE.Vector2(1 / 3.4, 1 / 3.4), dryRd = flat({ c: T.tar_c, n: T.tar_n, rep: REP, bump: .8, rough: .88 }), wetRd = flat({ c: T.tar_c, n: T.tar_n, rep: REP, bump: .6, wet: 1, env: 1.15 });
   const dirtM = flat({ c: T.sand_c, n: T.sand_n, rep: new THREE.Vector2(1 / 2.6, 1 / 2.6), bump: 1.3, rough: .95 }), NK = 13;
@@ -93,8 +96,8 @@ export async function build(k, scene, tick) {
   const deckM = flat({ c: T.plank_c, n: T.plank_n, rep: new THREE.Vector2(1 / 2.4, 1 / 2.4), bump: 1, rough: .85 });
   for (const r of K.RAMPS) {
     const wood = r.s < P1 || r.s > P2, m = 10, g = r.s < P1 ? G[0] : r.s < P2 ? G[1] : G[2], mat = wood ? deckM : dirtM, B = wood ? k.shade([1, 1, 1], r.s > P2 ? .55 : .95) : DIRT, LIP = wood ? [2.3, 1.95, .5] : [2, 2.4, .9];
-    ribbon(g, mat, r.s - r.len, r.s, 1, m, (s, j) => { const q = j / (m - 1) * 2 - 1, u = r.u + q * r.w, lip = s > r.s - 1.3; return [u * .998, ground(s, u * .996) + .03, ...k.shade(lip ? LIP : B, .92 + .16 * (ns(s * 2.3, j * 3) * .5 + .5))]; }, { cast: 1 });
-    for (const sd of [-1, 1]) ribbon(g, mat, r.s - r.len, r.s, 1, 5, (s, j) => { const t = K.rampAt(s, r.u); return [r.u + sd * (r.w + (4 - j) / 4 * (wood ? .04 : .7)), ground(s, r.u + r.w * sd * 1.3) - .3 + (t + .3) * j / 4, ...k.shade(B, .72), s, j * (t + .3) / 4]; }, { cast: 1, flip: sd > 0 });
+    if (!wood) k.mound(g, mat, r, (s, u) => k.shade(s > r.s - 1.3 ? LIP : B, .92 + .16 * (ns(s * 2.3, u * 3) * .5 + .5)), (s, u, e) => k.shade(B, e * .98)); else ribbon(g, mat, r.s - r.len, r.s, 1, m, (s, j) => { const q = j / (m - 1) * 2 - 1, u = r.u + q * r.w, lip = s > r.s - 1.3; return [u * .998, ground(s, u * .996) + .03, ...k.shade(lip ? LIP : B, .92 + .16 * (ns(s * 2.3, j * 3) * .5 + .5))]; }, { cast: 1 });
+    if (wood) for (const sd of [-1, 1]) ribbon(g, mat, r.s - r.len, r.s, 1, 5, (s, j) => { const t = K.rampAt(s, r.u); return [r.u + sd * (r.w + (4 - j) / 4 * .04), ground(s, r.u + r.w * sd * 1.3) - .3 + (t + .3) * j / 4, ...k.shade(B, .72), s, j * (t + .3) / 4]; }, { cast: 1, flip: sd > 0 });
     const p = new Pile(), y0 = ground(r.s + .1, 0) - .5, y1 = ground(r.s, 0) + .03, q = (u, y) => pos(r.s, u).setY(y); for (let i = 0; i < 6; i++) { const a = r.u - r.w + i / 3 * r.w, b = a + r.w / 3; p.quadM(q(b, y0), q(a, y0), q(a, y1), q(b, y1), k.shade(B, .6)); } add(g, p.geo(), mat, { cast: 1 });
   }
   tick();
@@ -159,8 +162,8 @@ export async function build(k, scene, tick) {
 
   // ── 문과 관중 ──
   const sign = { txt: 'NAERIMAK 피오르 고개', bg: '#173f4d' }; if (!def.cont) k.gate(G[0], 16, 9.1, 9.1, sign); if (!def.mid) k.gate(G[2], F, 6, 6, { ...sign, txt: '결승' }); // 이어 붙인 맵: 앞 맵은 결승 문, 뒤 맵은 출발 문을 뺀다
-  const crowd = [], fan = (s0, s1, n) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(1.2, 6), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = e < 0 ? leftY(s, A) : rightY(s, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
-  if (!def.cont) fan(4, 40, 46); const c0 = crowd.splice(0); fan(F - 60, F + 30, 80); people(G[0], c0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
+  const crowd = [], fan = (s0, s1, n) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(1.2, 6), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = on(s, e, A); crowd.push({ s, p: pos(s, u).setY(y), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: (R() * 16 | 0) % (s < 100 ? 8 : 16) }); } };
+  if (!def.cont) fan(4, 40, 46); const c0 = crowd.splice(0); fan(F - 60, F + 30, 80); people(G[0], c0, card(T.people)); people(G[2], crowd, card(T.people));
   // 출발: 초록 세로 깃발(START), 길 위로 건 삼각 깃발 줄, 천막
   { const tx = cv(128, 512, (x, w, h) => { x.fillStyle = '#1c4f3b'; x.fillRect(0, 0, w, h); x.fillStyle = '#fff'; for (let i = 0; i < 8; i++) for (let j = 0; j < 2; j++) if ((i + j) % 2) x.fillRect(j * 64, h - 64 - i * 8, 64, 8); x.save(); x.translate(w / 2, h * .42); x.rotate(Math.PI / 2); x.font = 'bold 86px sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('START', 0, 0); x.restore(); });
     const fm = new THREE.MeshStandardMaterial({ map: tx, roughness: .7, side: THREE.DoubleSide }), p = new Pile(), pp = new Pile(), D2 = [.15, .15, .16];
@@ -188,12 +191,12 @@ export async function build(k, scene, tick) {
   // ── 바다·피오르와 먼 산 ──
   const M = pos(1400, 0); await farLand(k, G[3], SEA, M); tick();
   k.sea(G[3], { x: M.x, z: M.z, y: SEA, size: 15000, deep: [.008, .026, .03], tq: [.02, .07, .07], amp: .8 });
-  const mist = []; for (let i = 0; i < 34; i++) { const s = rr(P1 - 200, L), sd = R() < .6 ? 1 : -1, p = pos(s, sd * rr(120, 900)); mist.push([p.setY(base(s) + rr(-60, 160)), rr(90, 220), .2]); } bill(G[3], mist, 0, [.82, .85, .88]);
+  const mist = []; for (let i = 0; i < 34; i++) { const s = rr(P1 - 200, L), sd = R() < .6 ? 1 : -1, p = pos(s, sd * rr(120, 900)); mist.push([p.setY(base(s) + rr(-60, 160)), rr(90, 220), .2]); } bill(G[3], mist, 0, [.82, .85, .88], SEA);
   // ── 비: 눈 둘레 상자 안에서 떨어지는 가는 줄. 마을에서만 ──
   { const N = 2600, g = new THREE.InstancedBufferGeometry(), pl = new THREE.PlaneGeometry(1, 1); g.index = pl.index; g.setAttribute('position', pl.attributes.position); g.setAttribute('uv', pl.attributes.uv); const o = new Float32Array(N * 3); for (let i = 0; i < o.length; i++) o[i] = R(); g.setAttribute('o', new THREE.InstancedBufferAttribute(o, 3)); g.instanceCount = N;
     const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { t: time },
       vertexShader: 'attribute vec3 o;uniform float t;varying float a;varying vec2 q;void main(){vec3 B=vec3(36.,22.,36.),c=cameraPosition,p=o*B;p.y-=t*15.+o.x*7.;p.x+=t*1.5;vec3 w=c+mod(p-c,B)-B*.5;vec3 r=normalize(vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]));float d=distance(w,c);w+=r*position.x*max(.005,d*.0016)+vec3(.09,1.,0.)*position.y*(.42+o.z*.3);a=smoothstep(1.,3.4,d)*(1.-smoothstep(10.,18.,d))*(.55+.45*o.y);q=uv;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}',
-      fragmentShader: 'varying float a;varying vec2 q;void main(){gl_FragColor=vec4(.74,.78,.83,a*.5*(1.-abs(q.x*2.-1.))*smoothstep(0.,.35,q.y)*smoothstep(1.,.65,q.y));}' }));
+      fragmentShader: 'varying float a;varying vec2 q;void main(){gl_FragColor=vec4(.74,.78,.83,clamp(a,0.,1.)*.5*max(0.,1.-abs(q.x*2.-1.))*smoothstep(0.,.35,q.y)*smoothstep(1.,.65,q.y));}' }));
     m.frustumCulled = false; m.renderOrder = 9; G[4].add(m); }
   return { vis: [[G[0], -1e9, P1 + 60], [G[1], P1 - 220, P2 + 120], [G[2], P2 - 320, 1e9], [G[3], -1e9, 1e9], [G[4], P2 - 20, 1e9]] };
 }

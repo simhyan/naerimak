@@ -29,11 +29,13 @@ export function makeRider(G, look, mine) {
   under ||= [underG(), underM()]; const g = new THREE.Group(), body = new THREE.Group(), man = new THREE.Group(), b = {}; g.add(body); body.add(man); man.scale.setScalar(.98);
   { const N = G.skel.map(([n, p, t, q, s]) => { const o = new THREE.Bone(); o.name = n; o.position.fromArray(t); o.quaternion.fromArray(q); o.scale.fromArray(s); b[n.replace(/^Bip01_?/, '') || 'Root'] = o; return o; }); G.skel.forEach(([, p], i) => (p < 0 ? man : N[p]).add(N[i])); } g.updateMatrixWorld(true);
   const C = k => { const c = new THREE.Color(look[k]); if (!mine) { const l = c.r * .3 + c.g * .59 + c.b * .11; c.lerp(new THREE.Color(l, l, l), .22).multiplyScalar(.9); } return c; }; // 다른 선수는 한 톤 가라앉혀 내 선수가 먼저 보이게
-  const cut = { value: 0 }, mat = gearMat(['bike', 'top', 'helmet', 'legs', 'glove'].map(C), { cut, no: Math.max(0, TEAM.indexOf(new THREE.Color(look.top).getHex())), cutc: 'if(uCut>.5&&(gK==6.||gK==7.)&&vLp.y>.88&&abs(vLp.x)<.205)discard;' });
+  const cut = { value: 0 }, slots = ['bike', 'top', 'helmet', 'legs', 'glove'].map(C), no = Math.max(0, TEAM.indexOf(new THREE.Color(look.top).getHex())), mat = gearMat(slots, { no });
+  // 내 옷은 눈높이에서 몸통을 비운다. 잘린 소매 안쪽은 어두운 안감으로 보인다
+  const cloth = !mine ? mat : gearMat(slots, { no, cut, key: 'me', mat: { side: THREE.DoubleSide, shadowSide: THREE.BackSide }, cutc: 'if(uCut>.5&&gK==6.&&vLp.y>.88&&abs(vLp.x)<.205||!gl_FrontFacing&&uCut<.1)discard;', paint: 'if(!gl_FrontFacing)diffuseColor.rgb*=.16;' });
   const geo = mine ? G.top : G.low, all = []; let lite = false, hatOn = true;
   // 그리는 판 고르기: 내 선수는 자세한 판, 남은 가벼운 판, 28 m 밖은 먼 판. 그림자는 한 단계 가벼운 판으로
   const put = (k, o, skin) => {
-    const q = geo[k], r = q.userData.r, d = q.drawRange, m = skin ? new THREE.SkinnedMesh(q, mat) : new THREE.Mesh(q, mat), use = t => { d.start = t[0]; d.count = t[1]; }, far = r.at(-1), low = r.at(-2), P = m.matrixWorld.elements, dist = c => { const e = c.matrixWorld.elements; return Math.hypot(P[12] - e[12], P[13] - e[13], P[14] - e[14]); }; m.castShadow = m.receiveShadow = true; m.userData.part = true;
+    const q = geo[k], r = q.userData.r, d = q.drawRange, m = skin ? new THREE.SkinnedMesh(q, cloth) : new THREE.Mesh(q, mat), use = t => { d.start = t[0]; d.count = t[1]; }, far = r.at(-1), low = r.at(-2), P = m.matrixWorld.elements, dist = c => { const e = c.matrixWorld.elements; return Math.hypot(P[12] - e[12], P[13] - e[13], P[14] - e[14]); }; m.castShadow = m.receiveShadow = true; m.userData.part = true;
     m.onBeforeRender = (a, s, c) => { if (k === 'helmet' && !hatOn) d.count = 0; else use(mine ? lite ? low : r[0] : dist(c) > (lite ? 14 : 28) ? far : low); }; m.onBeforeShadow = (a, ob, c) => use(mine || dist(c) < 9 ? low : far); o.add(m); all.push(m); return m;
   };
   const suit = put('suit', body, true); suit.bind(new THREE.Skeleton(G.bones.map(n => b[n.slice(6)]), G.inv), new THREE.Matrix4()); suit.boundingSphere = new THREE.Sphere(v(0, 1, 0), 1.7);
@@ -88,5 +90,5 @@ export function makeRider(G, look, mine) {
   function flail(t) { crash(t, false); }
   function lying(t = 0) { crash(t, true); }
   pose(0, 0, 0, true);
-  return { g, hat, blob, pose, body, flail, lying, cut, spin(d) { const a = d / WR; fw.rotation.x += a; bw.rotation.x += a; }, head(on) { hatOn = on; cut.value = on ? 0 : 1; }, lite(on) { lite = on; } }; // 눈높이로 볼 때도 그림자에는 머리와 몸이 남는다
+  return { g, hat, blob, pose, body, flail, lying, cut, spin(d) { const a = d / WR; fw.rotation.x += a; bw.rotation.x += a; }, head(on, roll) { hatOn = on; cut.value = on ? 0 : roll ? .3 : 1; }, lite(on) { lite = on; } }; // 눈높이로 볼 때도 그림자에는 머리와 몸이 남는다
 }

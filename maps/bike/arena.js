@@ -63,7 +63,7 @@ export const def = {
 export const info = { LANES, BERMS, F, prof, seen, LEN, FIN }; // 시험용
 
 export async function build(k, scene, tick) {
-  await k.need('sand_c sand_n');
+  await k.need('sand_c sand_n crowd');
   const { add, ribbon, an } = k;
   const g = new THREE.Group(); scene.add(g);
   const TL = new THREE.TextureLoader(), own = [];
@@ -91,6 +91,7 @@ export async function build(k, scene, tick) {
   const tint = (s, u, e = 1) => { const c = clay(s), n = 1 + .16 * fbm(s * .05, u * .2, 2), d = 1.06 - .34 * ss(.3, .62, fbm(s * .017 + 7, u * .09, 3) + .5); return [0, 1, 2].map(i => mix(BROWN[i], CLAY[i], c) * n * d * e); };
   // 길: 가운데 아홉 줄은 달리는 땅 그대로, 바깥 네 줄씩은 마당까지 흘러내리는 흙 비탈
   const IN = [-.91, -.72, -.5, -.25, 0, .25, .5, .72, .91], OUT = [.3, 1.1, 2.1, 3.3], NC = IN.length + OUT.length * 2;
+  const skin = (s, u) => { const w = right(s), sd = u < 0 ? -1 : 1, o = Math.abs(u) - w, dv = seen(s) - prof(s), e = ground(s, sd * (w + .3)) + dv, h = q => q <= .3 ? e + .02 : mix(e, -.2, Math.pow(ss(.3, 3.3, q), .8)); if (o <= .3) return mix(ground(s, sd * .91 * w) + dv + .02, e + .02, clamp((o + .09 * w) / (.3 + .09 * w), 0, 1)); const i = o < 1.1 ? 0 : o < 2.1 ? 1 : 2; return mix(h(OUT[i]), h(OUT[i + 1]), clamp((o - OUT[i]) / (OUT[i + 1] - OUT[i]), 0, 1)); }; // 그려진 땅의 높이(길 가장자리와 바깥 비탈)
   ribbon(g, laneM, 0, LEN, .6, NC, (s, j) => {
     const w = right(s); const dv = seen(s) - prof(s); if (j >= 4 && j < 4 + IN.length) { const u = IN[j - 4] * w; return [u, ground(s, u) + dv + .02, ...tint(s, u)]; }
     const sd = j < 4 ? -1 : 1, o = OUT[j < 4 ? 3 - j : j - 4 - IN.length], u = sd * (w + o), e = ground(s, sd * (w + .3)) + dv; const c = tint(s, u, 1 - .1 * ss(.3, 2, o)), f = ss(.9, 3.3, o); if (f > 0) { pos(s, u, 0, P0); const y = yardC(P0.x, P0.z); for (let i = 0; i < 3; i++) c[i] = mix(c[i], y[i], f); } return [u, o <= .3 ? e + .02 : mix(e, -.2, Math.pow(ss(.3, 3.3, o), .8)), ...c];
@@ -104,10 +105,10 @@ export async function build(k, scene, tick) {
   // 하늘: 실제로 찍은 뭉게구름 하늘(Poly Haven HDRI). 해가 def의 해 방향에 오게 돌린다
   { skyT.colorSpace = THREE.NoColorSpace; skyT.generateMipmaps = false; skyT.minFilter = THREE.LinearFilter; skyT.wrapS = THREE.RepeatWrapping; skyT.needsUpdate = true;
     const d = def.parts[0].look.dir, ry = .5969 - Math.atan2(d.z, d.x);
-    const m = new THREE.Mesh(new THREE.SphereGeometry(4600, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { sky: { value: skyT }, ry: { value: ry } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    const m = new THREE.Mesh(new THREE.SphereGeometry(4600, 48, 24), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, uniforms: { sky: { value: skyT }, ry: { value: ry } }, vertexShader: 'varying vec3 p;void main(){p=position;gl_Position=(projectionMatrix*modelViewMatrix*vec4(position,1.)).xyww;}',
       fragmentShader: `uniform sampler2D sky;uniform float ry;varying vec3 p;vec3 dec(vec3 y){y=mix(y/12.92,pow((y+.055)/1.055,vec3(2.4)),step(.04045,y));y=min(y,vec3(.996));return y/(1.-y);}
 void main(){vec3 d=normalize(p);float u=(atan(d.z,d.x)+ry)*.1591549+.5,q=asin(clamp(d.y,-1.,1.))*.3183099+.5;gl_FragColor=vec4(dec(texture2D(sky,vec2(u,max((q-.44)/.56,.003))).rgb)*1.05,1.);}` }));
-    m.position.set(cx, 0, cz); m.updateMatrix(); m.matrixAutoUpdate = false; m.renderOrder = -9; m.frustumCulled = false; g.add(m); }
+    m.position.set(cx, 0, cz); m.updateMatrix(); m.matrixAutoUpdate = false; m.renderOrder = 91; m.frustumCulled = false; g.add(m); }
   tick();
   // ── 그림판: 광고판, 관중, 전광 띠 ──
   const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
@@ -196,10 +197,10 @@ void main(){vec3 d=normalize(p);float u=(atan(d.z,d.x)+ry)*.1591549+.5,q=asin(cl
     const stand = (F, n, ry) => { const h = .75, A = F.P(-h, 0, -h), B = F.P(h, 0, -h), Cq = F.P(h, 0, h), D = F.P(-h, 0, h);
       po.box(F, -h, h, -.1, 1.05, -h, h, [.17, .18, .21]); for (const [a, b] of [[A, B], [B, Cq], [Cq, D], [D, A]]) panel(b, a, 1.05, 1.97, (n * 3 + 1) % 16, 0);
       for (const q of [A, B, Cq, D]) po.tube(q.clone().setY(1), q.clone().setY(2.02), .035, .035, [.2, .2, .22], 4);
-      crew.push({ s: n * 90, p: F.P(rr(-.15, .15), 1.92 + .7 * .8, rr(-.15, .15)), ry: ry + rr(-.4, .4), k: .8, i: R() * 12 | 0, c: [1, 1, 1] }); };
+      crew.push({ s: n * 90, p: F.P(rr(-.15, .15), 1.05, rr(-.15, .15)), ry: ry + rr(-.4, .4), k: 1, i: [0, 1, 5, 9, 11, 12, 14, 15][R() * 8 | 0], c: [1, 1, 1] }); };
     POST.forEach(([i, d, e], n) => { const s0 = LANES[i][0] + d; stand(k.frameAt(s0, e * (right(s0) + 4.6), 0, 1), n, -K.head(s0)); }); // 달려오는 쪽을 본다
     BERMS.forEach(([a, e, sg], i) => { const c = pos((a + e) / 2, sg * 20.05); stand({ P: (x, y, z) => v(c.x + x, y, c.z + z) }, POST.length + i, -K.head(a)); }); // 턴 안쪽 섬 한가운데에도
-    k.people(g, crew, k.card(k.T.crowd));
+    k.people(g, crew, k.card(k.T.people), 0);
     add(g, fn.geo(), fenceM, { cast: 1 }); add(g, po.geo(), plainM, { cast: 1 }); }
   // ── 벽 너머 정비 구역: 천막과 화물차 ──
   { const pd = new k.Pile(), TC = [[.62, .61, .57], [.05, .09, .18], [.3, .06, .045], [.05, .05, .055], [.46, .33, .1], [.07, .14, .1], [.62, .61, .57], [.62, .61, .57]], leg = [.72, .73, .76];
@@ -225,7 +226,7 @@ void main(){vec3 d=normalize(p);float u=(atan(d.z,d.x)+ry)*.1591549+.5,q=asin(cl
     for (const [x, z, kk, i, a] of flags) { const c = Math.cos(a), sn = Math.sin(a), P = (d, y) => v(x + c * d, y * kk, z + sn * d), u0 = i / 4 + .012, u1 = (i + 1) / 4 - .012; fp.tube(P(0, -.1), P(0, 4.5), .022, .016, [.82, .82, .85], 4); { const nR = 5, nC = 3, W2 = (d, y) => { const b = Math.sin(d * 4.2 + y * 1.1 + a) * .07 * d + Math.sin(y * 2.3 + a * 3) * .03 * d; return P(d, y).add(v(-sn * b, 0, c * b)); }; for (let r = 0; r < nR; r++) for (let q = 0; q < nC; q++) { const y0 = mix(.85, 4.5, r / nR), y1 = mix(.85, 4.5, (r + 1) / nR), d0 = mix(.02, .8, q / nC), d1 = mix(.02, .8, (q + 1) / nC), a0 = mix(u0, u1, q / nC), a1 = mix(u0, u1, (q + 1) / nC); fq.quad(W2(d0, y0), W2(d1, y0), W2(d1, y1), W2(d0, y1), [1, 1, 1], [a0, r / nR, a1, r / nR, a1, (r + 1) / nR, a0, (r + 1) / nR]); } } } // 바람에 휜 천
     add(g, fq.geo(), fm, { cast: 1, rec: false }); add(g, fp.geo(), plainM, { rec: false }); }
   // ── 길가: 바퀴가 튕겨 놓은 흙덩이 ──
-  { const clod = k.tri({ c: k.T.sand_c, n: k.T.sand_n, k: .9, bump: 1.4, hue: .6 }); k.verge(g, 8, LEN - 6, { mat: clod, c: s => [0, 1, 2].map(i => mix([.75, .95, 1.2][i], [1.15, .72, .7][i], clay(s))), n: 5, kx: .13, g: 0, w: 1.1, y: (s, u) => ground(s, clamp(u, -right(s), right(s))) + seen(s) - prof(s) + .01, L: s => -right(s) - .05, R: s => right(s) + .05 }); }
+  { const clod = k.tri({ c: k.T.sand_c, n: k.T.sand_n, k: .9, bump: 1.4, hue: .6 }); k.verge(g, 8, LEN - 6, { mat: clod, c: s => [0, 1, 2].map(i => mix([.75, .95, 1.2][i], [1.15, .72, .7][i], clay(s))), n: 5, kx: .13, g: 0, w: 1.1, y: (s, u) => skin(s, u) - .01, L: s => -right(s) - .05, R: s => right(s) + .05 }); }
   // ── 출발선: 흰 석회 줄 ──
   { const P = [], N = [], I = [], line = (s0, wd) => { const b = P.length / 3, n = 14; for (let j = 0; j <= n; j++) { const u = mix(-right(s0), right(s0), j / n) * .97; for (const d of [0, wd]) { const q = pos(s0 + d, u); P.push(q.x, ground(s0 + d, u) + seen(s0 + d) - prof(s0 + d) + .035, q.z); N.push(0, 1, 0); } if (j < n) { const a = b + j * 2; I.push(a, a + 2, a + 1, a + 2, a + 3, a + 1); } } };
     line(13.4, .22); const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); q.setIndex(I);

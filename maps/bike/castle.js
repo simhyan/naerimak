@@ -273,8 +273,8 @@ export async function build(k, scene, tick) {
     }
     // 광장: 나무 울타리, 관중, 결승 문
     const crowd = [];
-    for (let s = ZZ.sq + 20; s < L - 30; s += 2) for (const e of [-1, 1]) { const E = e < 0 ? left(s) : right(s), F = FR(s + 1, E + e * .45, ground(s, E) - base(s)), y = ground(s, E); boxS(at(s).wood, F, -.05, .05, 0, 1.05, -1, 1, [.85, .74, .6], y, .5, .6); at(s).wood.box(F, -.07, .07, .85, 1.0, -1, 1, [.95, .82, .66]); for (let i = 0; i < 3; i++) if (R() < .85) { const S = s + rr(0, 2), U = E + e * rr(1, 3.9), q = rr(.6, 1); crowd.push({ s: S, p: pos(S, U).setY(ground(S, E) + 1.2), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0, c: [q, q * .95, q * .92] }); } }
-    people(G[GR.length - 1], crowd, card(T.crowd));
+    for (let s = ZZ.sq + 20; s < L - 30; s += 2) for (const e of [-1, 1]) { const E = e < 0 ? left(s) : right(s), F = FR(s + 1, E + e * .45, ground(s, E) - base(s)), y = ground(s, E); boxS(at(s).wood, F, -.05, .05, 0, 1.05, -1, 1, [.85, .74, .6], y, .5, .6); at(s).wood.box(F, -.07, .07, .85, 1.0, -1, 1, [.95, .82, .66]); for (let i = 0; i < 3; i++) if (R() < .85) { const S = s + rr(0, 2), U = E + e * rr(1, 3.9), q = rr(.6, 1); crowd.push({ s: S, p: pos(S, U).setY(ground(S, E)), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0, c: [q, q * .95, q * .92] }); } }
+    people(G[GR.length - 1], crowd, card(T.people));
     { const s = F0, F = FR(s, 0, ground(s, 0) - base(s)), p = at(s).wood, y = ground(s, 0), Dk = [.32, .25, .2], RED = [1.1, .3, .22], w = right(s) + .4; for (const e of [-1, 1]) boxS(p, F, e * w - .3, e * w + .3, -1, 5.4, -.3, .3, Dk, y, 1, .7); p.box(F, -w - .4, w + .4, 4.5, 5.4, -.36, .36, RED); for (let i = 0; i < 32; i++) for (let j = 0; j < 2; j++) { const x = -w + i * (w * 2 / 32), c = (i + j) % 2 ? [1.6, 1.55, 1.45] : [.12, .12, .13]; p.box(F, x, x + w * 2 / 32, 4.58 + j * .38, 4.96 + j * .38, -.4, .4, c); } }
   }
 

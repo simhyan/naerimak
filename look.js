@@ -74,7 +74,7 @@ gl_FragColor.a=clamp(dot(reflectedLight.directDiffuse+reflectedLight.directSpecu
 const NEAR = { half: 17, size: 2048, back: 90 }, FAR = { half: 92, size: 2048, back: 260 };
 export function makeSun(scene) {
   const mk = (o, bias, nb, rad) => { const l = new THREE.DirectionalLight('#fff', 3), s = l.shadow; l.castShadow = true; s.mapSize.set(o.size, o.size); Object.assign(s.camera, { left: -o.half, right: o.half, top: o.half, bottom: -o.half, near: 1, far: o.back * 2 }); s.bias = bias; s.normalBias = nb; s.radius = rad; scene.add(l, l.target); return l; };
-  const near = mk(NEAR, -.0004, .035, 1.5), far = mk(FAR, -.0009, .3, 1.1); far.shadow.autoUpdate = false;
+  const near = mk(NEAR, -.00006, .026, 1.5), far = mk(FAR, -.0009, .3, 1.1); far.shadow.autoUpdate = false;
   const m = new THREE.Matrix4(), ax = new V3(), ay = new V3(), az = new V3(), O = new V3(), up = new V3(0, 1, 0), c = new V3(), q = new V3(), farC = new V3(1e9, 0, 0), farD = new V3(); let hold = 0;
   // 그림자 눈금에 맞춰 옮겨야 달릴 때 가장자리가 자글거리지 않는다
   const aim = (l, o, d, at) => { m.lookAt(d, O, up); m.extractBasis(ax, ay, az); const t = o.half * 2 / l.shadow.mapSize.x, x = at.dot(ax), y = at.dot(ay); c.copy(at).addScaledVector(ax, Math.round(x / t) * t - x).addScaledVector(ay, Math.round(y / t) * t - y); l.target.position.copy(c); l.position.copy(c).addScaledVector(d, o.back); l.target.updateMatrixWorld(); l.updateMatrixWorld(); };

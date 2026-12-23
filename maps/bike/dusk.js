@@ -73,11 +73,12 @@ export async function build(k, scene, tick) {
   const roadS = (s, j) => { const r = road(s, j), n = fbm(s * .03, r[0] * .2 + 6, 3), b = band(s, r[0] * .7 + s * .1) * .5; return [r[0], r[1], ...PALE.map((x, i) => mix(x, ROCK[i] * 1.12, b) * (.98 + n * .2))]; };
   hL = big(G[3], landM, 0, L, 1.5, NL + 1, sideL);
   let a0 = 0; for (const [a, b] of SLICK) { if (a > a0) ribbon(G[3], dirtM, a0, a, 1.5, NM, road); big(G[3], slickM, a, b, 1.5, NM, roadS); a0 = b; } ribbon(G[3], dirtM, a0, L, 1.5, NM, road);
-  hR = big(G[3], landM, 0, L, 2, NR, sideR); tick();
+  hR = big(G[3], landM, 0, L, 2, NR + 1, (s, j) => { const r = sideR(s, Math.max(0, j - 1)); if (!j) { r[0] += .02; r[1] -= .45; } return r; }); // 첫 줄은 길 밑으로 접어 넣어 틈을 막는다
+  tick();
   // 점프대: 흙을 다져 쌓은 둔덕
+  const toes = [];
   for (const r of K.RAMPS) {
-    const m = 10; ribbon(G[1], dirtM, r.s - r.len, r.s, 1, m, (s, j) => { const q = j / (m - 1) * 2 - 1, u = r.u + q * r.w, lip = s > r.s - 1.3; return [u * .998, ground(s, u * .996) + .03, ...sand(s, u, lip ? 1.3 : 1.08)]; }, { cast: 1 });
-    for (const sd of [-1, 1]) ribbon(G[1], dirtM, r.s - r.len, r.s, 1, 5, (s, j) => { const t = K.rampAt(s, r.u); return [r.u + sd * (r.w + (4 - j) / 4 * .6), ground(s, r.u + r.w * sd * 1.3) - .3 + (t + .3) * j / 4, ...sand(s, j, .9), j * 1.4 * t / 5, s]; }, { cast: 1, flip: sd > 0 });
+    toes.push(...k.mound(G[1], dirtM, r, (s, u) => sand(s, u, s > r.s - 1.3 ? 1.3 : 1.08), sand));
     const p = new Pile(), y0 = ground(r.s + .1, 0) - .5, y1 = ground(r.s, 0) + .03, q = (u, y) => pos(r.s, u).setY(y); for (let i = 0; i < 6; i++) { const a = r.u - r.w + i / 3 * r.w, b = a + r.w / 3; p.quad(q(b, y0), q(a, y0), q(a, y1), q(b, y1), SOIL.map(x => x * .8)); } add(G[1], p.geo(), dirtM, { cast: 1 });
   }
   tick();
@@ -85,9 +86,9 @@ export async function build(k, scene, tick) {
   // 문: 출발과 결승
   const sign = { txt: 'NAERIMAK 노을 협곡', bg: '#5c2440' }; if (!def.cont) k.gate(G[0], 16, 8.8, 8.8, sign); if (!def.mid) k.gate(G[2], F, 5.6, 5.6, { ...sign, txt: '결승' }); // 이어 붙인 맵: 앞 맵은 결승 문, 뒤 맵은 출발 문을 뺀다
   // 관중
-  const crowd = []; const fan = (s0, s1, n, U0) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(U0, U0 + 5), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = on(s, e, A); crowd.push({ s, p: pos(s, u).setY(y + 1.2), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
+  const crowd = []; const fan = (s0, s1, n, U0) => { for (let i = 0; i < n; i++) { const s = rr(s0, s1), e = R() < .5 ? -1 : 1, A = rr(U0, U0 + 5), u = e < 0 ? left(s) - .7 - A : right(s) + .7 + A, y = on(s, e, A); crowd.push({ s, p: pos(s, u).setY(y), ry: -K.head(s) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0 }); } };
   if (!def.cont) fan(4, 40, 46, 1.2); const cG0 = crowd.splice(0); fan(F - 60, F + 30, 90, 1.2);
-  people(G[0], cG0, card(T.crowd)); people(G[2], crowd, card(T.crowd));
+  people(G[0], cG0, card(T.people)); people(G[2], crowd, card(T.people));
   // 낭떠러지 쪽 말뚝
   const stakes = [[], [], []];
   for (let s = 70; s < F; s += 9) if (oR(s) > .9) stakes[grp(s)].push({ s, p: pos(s, right(s) + .62).setY(ground(s, right(s) + .62) + .45), rz: rr(-.06, .06), rx: rr(-.06, .06), k: 1, c: (s / 9 | 0) % 3 ? [.27, .2, .14] : [.4, .33, .26] });
@@ -121,6 +122,7 @@ export async function build(k, scene, tick) {
     else { if (lwk(s) > .3) continue; const A = rr(4, 70); q = rr(.8, 3.6) * (1 + A / 60); const Af = far(s, -1, A); if (steep(s, -1, Af)) continue; u = left(s) - .7 - Af; y = on(s, -1, Af); }
     st[grp(s)].push({ s, p: pos(s, u).setY(y + q * .08), k: q * (e < .65 ? .75 : 1), c: rockC(s, i * 3, rr(.8, 1.05)) });
   }
+  toes.forEach((q, i) => st[grp(q.s)].push({ s: q.s, p: pos(q.s, q.u).setY(q.y + q.k * .1), k: q.k, c: rockC(q.s, i * 3, .92) })); // 점프대 밑자락에 굴러 내린 돌
   st.forEach((l, i) => boulders(G[i], l, boulder));
   [[4, 1000], [1000, 1900], [1900, L - 4]].forEach(([a, b], i) => verge(G[i], a, b, { mat: boulder, c: [.84, .62, .5], gc: [1.25, 1.12, .85], q: [3, 3, 1], k: .42, L: s => left(s) - .45, R: s => (oR(s) > .5 ? er(s) - .1 : right(s) + .45), y: (s, u) => u < left(s) - .7 ? on(s, -1, left(s) - .7 - u) : u > right(s) + .7 && oR(s) < .5 ? on(s, 1, u - right(s) - .7) : ground(s, u), '-1': { n: 5, kx: .24, g: 2, w: .85 }, 1: { n: 4, kx: .2, g: 1.7, w: .75, cut: s => oR(s) > .3 }, skip: (s, e) => slk(s) > .5 && (s * 7 | 0) % 3 || K.rampAt(s, 0) > .05 }));
   tick();

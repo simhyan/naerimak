@@ -1,7 +1,7 @@
 // 밀림: 이른 아침 열대 밀림. 젖은 황토길, 나무뿌리, 판자 다리 둘, 절벽 폭포, 빈터 결승
 import * as THREE from 'three';
 import * as K from '../../track.js';
-import { v, fogU } from '../../kit.js';
+import { v, fogU, gorge } from '../../kit.js';
 import { sunAt, AIR, airOf } from '../../look.js';
 const { mix, ss, clamp, ns, fbm, pos, left, right, ground, base } = K;
 const C = (r, g, b) => new THREE.Color(r, g, b);
@@ -17,7 +17,7 @@ const ROOTS = [], RB = [];
   const R = K.rnd(913), near = s => HUMPS.some(h => Math.abs(s - h[0]) < h[1] + 6) || LEDGES.some(l => s > l[0] - l[1] - 6 && s < l[0] + 8) || bridgeAt(s - 6) || bridgeAt(s + 6);
   for (let s = 92; s < 2180; s += 7 + R() * 13) { if (near(s) || (s > 930 && s < 1260)) continue; const r = { s, k: (R() - .5) * .6, h: .05 + R() * .035 }; ROOTS.push(r); for (let q = Math.floor((s - 5) / 2); q <= Math.floor((s + 5) / 2); q++) (RB[q] ||= []).push(r); }
 }
-const og = s => ss(ZZ.c0 - 15, ZZ.c0 + 5, s) * (1 - ss(ZZ.c1 - 5, ZZ.c1 + 15, s)); // 오른쪽 낭떠러지
+const og = s => ss(ZZ.c0 - 15, ZZ.c0 + 5, s) * (1 - ss(ZZ.c1 - 5, ZZ.c1 + 15, s)), off = (s, d) => gorge([[ZZ.c0 - 5, ZZ.c1 + 5]], s, d, 10); // 오른쪽 낭떠러지. off는 길에서 d미터 떨어진 곳
 const rav = (s, u) => { let d = 0; for (const [c, h] of BR) { const t = Math.abs(s - c) / (h + 4); if (t < 1) d = Math.max(d, 30 * ss(1, .5, t) * (1.05 + .12 * ns(u * .06, c))); } return d; }; // 다리 밑 골짜기
 
 export const def = {
@@ -54,8 +54,8 @@ const fin = s => ss(FIN - 110, FIN - 40, s);
 const edge = (s, d, k) => (ns(s * .55, k * 7) * .16 + ns(s * 1.7, k * 3 + d) * .07) * (1 - ss(1, 3, d));
 function TY(s, u) {
   const l = left(s), r = right(s); let y;
-  if (u < l) { const d = l - u, f = 1 - fin(s) * .75; y = ground(s, l) - .2 + .55 * ss(0, 1, d) + edge(s, d, 1) + (d * .25 + fbm(s * .025, d * .04 + 3, 4) * 7 * ss(3, 30, d) + ns(s * .5, d * .7) * .3 * ss(.4, 3, d)) * f; }
-  else if (u > r) { const d = u - r, f = 1 - fin(s) * .75, o = og(s), cl = ground(s, r) - .2 + .55 * ss(0, 1, d) + edge(s, d, 2) + (d * .12 + fbm(s * .025 + 7, d * .04, 4) * 5 * ss(3, 30, d) + ns(s * .5 + 3, d * .7) * .3 * ss(.4, 3, d)) * f; y = o > 0 ? mix(cl, ground(s, r) - .15 - (65 * ss(.5, 9, d) + d * .5 + 30 * ss(20, 60, d)) - fbm(s * .04, d * .05, 3) * 6 * ss(4, 30, d), o) : cl; }
+  if (u < l) { const d = l - u, f = 1 - fin(s) * .75; y = ground(s, l) - .2 - 1.5 * Math.max(0, d - 62) + .55 * ss(0, 1, d) + edge(s, d, 1) + (d * .25 + fbm(s * .025, d * .04 + 3, 4) * 7 * ss(3, 30, d) + ns(s * .5, d * .7) * .3 * ss(.4, 3, d)) * f; }
+  else if (u > r) { const d = u - r, f = 1 - fin(s) * .75, o = off(s, d), cl = ground(s, r) - .2 - 1.5 * Math.max(0, d - 62) + .55 * ss(0, 1, d) + edge(s, d, 2) + (d * .12 + fbm(s * .025 + 7, d * .04, 4) * 5 * ss(3, 30, d) + ns(s * .5 + 3, d * .7) * .3 * ss(.4, 3, d)) * f; y = o > 0 ? mix(cl, ground(s, r) - .15 - (65 * ss(.5, 9, d) + d * .5 + 30 * ss(20, 60, d)) - fbm(s * .04, d * .05, 3) * 6 * ss(4, 30, d), o) : cl; }
   else y = ground(s, u) - .3;
   return y - rav(s, u);
 }
@@ -93,10 +93,14 @@ export async function build(k, scene, tick) {
   tick();
 
   // 땅: 왼쪽 둑 - 길 밑 - 오른쪽 둑
-  const DL = [70, 46, 30, 20, 13, 8.5, 5.6, 3.7, 2.3, 1.3, .6, .05], cols = [];
+  const DL = [98, 70, 46, 30, 20, 13, 8.5, 5.6, 3.7, 2.3, 1.3, .6, .05], cols = [];
   for (const d of DL) cols.push(s => left(s) - d); for (const q of [.25, .5, .75]) cols.push(s => mix(left(s), right(s), q)); for (let i = DL.length - 1; i >= 0; i--) { const d = DL[i]; cols.push(s => right(s) + d); }
   const soilCol = (s, u) => { const l = left(s), r = right(s), d = u < l ? l - u : u > r ? u - r : 0, n = fbm(s * .05, u * .08, 3), m = 1 - ss(.4, 3.5, d), w = (.72 + n * .35) * (1 - .25 * og(s) * (u > r ? 1 : 0)); const g = ss(-.12, .3, fbm(s * .11 + 3, u * .17, 3)); return [mix(mix(1.85, .95, g), 2.1, m) * w, mix(mix(1.3, 1.3, g), 1.55, m) * w, mix(mix(1.6, 1, g), 1.5, m) * w]; };
-  span(0, LL, (g, a, b) => ribbon(g, soil, a, b, 1, cols.length, (s, j) => { const u = cols[j](s), y = TY(s, u), c = soilCol(s, u), dk = 1 - .45 * ss(4, 25, rav(s, u)); return [u, y, c[0] * dk, c[1] * dk, c[2] * dk]; }));
+  const land = i0 => (s, j) => { const u = cols[j + i0](s), y = TY(s, u), c = soilCol(s, u), dk = 1 - .45 * ss(4, 25, rav(s, u)); return [u, y, c[0] * dk, c[1] * dk, c[2] * dk]; }, cr = DL.length + 5, z0 = ZZ.c0 - 130, z1 = ZZ.c1 + 170;
+  // 낭떠러지 둘레의 오른쪽 땅은 가파른 데마다 바위가 드러난다
+  const crag = tri({ c: T.lime_c, n: T.lime_n, k: .085, bump: 1.5, hue: .9, tint: [.5, .66, .52], top: { c: T.soil_c, n: T.soil_n, k: .37 } });
+  for (const [a, b, n] of [[0, z0, cols.length], [z0, z1, cr + 1], [z1, LL, cols.length]]) span(a, b, (g, x, y) => ribbon(g, soil, x, y, 1, n, land(0)));
+  span(z0, z1, (g, x, y) => ribbon(g, crag, x, y, 1, cols.length - cr, land(cr)));
   tick();
   // 젖은 황토길 (다리 위는 빼고)
   const roadCol = (s, u) => { const n = fbm(s * .09, u * .35, 3), e = ss(.4, 1.6, Math.min(u - left(s), right(s) - u)), w = (.8 + n * .3) * mix(.82, 1, e); return [.62 * w * mix(.66, 1, e), .66 * w * mix(.8, 1, e), .7 * w * mix(.8, 1, e)]; };
@@ -136,7 +140,7 @@ export async function build(k, scene, tick) {
     if (near && R() < .3) { const w = K.dirR(s).multiplyScalar(side), h = rr(3, 7); vine.push({ s, p: o.clone().addScaledVector(w, r * 1.5), n: w, k: r * 4.4, h, up: 1, at, rc: h => r * (1 - .62 * h / H) * (1 + Math.exp(-h / (.7 + r * 1.2)) * (.2 + fl * .3)), c: [1.15, 1.15, .95] }); }
     if (near) for (let i = 0; i < 3; i++) { const S = s + rr(-1.8, 1.8), U = u + rr(-1.8, 1.8); if (U > left(S) - .5 && U < right(S) + .5) continue; bu.push({ s: S, p: pos(S, U).setY(TY(S, U)), ry: rr(0, 6), k: rr(.8, 1.7), q: pick([5, 5, 2, 0]), c: shade(pick(GREEN), rr(.75, 1.05)) }); }
   };
-  const noTree = (s, u) => { if (BR.some(([c, h]) => Math.abs(s - c) < h + 9)) return true; if (u > 0 && og(s) > .2) return true; if (u < 0 && wallH(s) > 4) return true; return false; };
+  const noTree = (s, u) => { if (BR.some(([c, h]) => Math.abs(s - c) < h + 9)) return true; if (u > 0 && off(s, u - right(s)) > .12) return true; if (u < 0 && wallH(s) > 4) return true; return false; };
   for (let s = 4; s < LL; s += rr(2.2, 4.2)) for (const e of [-1, 1]) {
     const nearR = R() < .62, mind = s < 85 ? 3 : s > FIN - 110 ? 9 : 1.1, d = Math.max(mind, nearR ? rr(1.1, 4.5) : rr(4.5, 34)), u = e < 0 ? left(s) - d : right(s) + d;
     if (noTree(s, u) || R() < (nearR ? .25 : .45)) continue; tree(s, u, d < 5);
@@ -148,7 +152,7 @@ export async function build(k, scene, tick) {
   // 머리 위 잎 지붕: 골짜기·다리 위와 결승 빈터는 열어 둔다
   for (let s = 20; s < LL; s += 1.7) {
     const op = Math.max(og(s) > .05 || wallH(s) > 3 ? 1 : 0, BR.some(([c, h]) => Math.abs(s - c) < h + 2) ? .8 : 0, fin(s) * .7, s < 70 ? .6 : 0);
-    for (let i = 0; i < 3; i++) { if (R() < op) continue; const u = rr(left(s) - 5, right(s) + 5), h = rr(14, 23); { const p = pos(s, u).setY(ground(s, 0) + h); leaf(s, p, rr(3, 5.2), 1, p.clone().add(v(0, -2, 0)), 2.2, pick(GREEN)); } }
+    for (let i = 0; i < 3; i++) { if (R() < op) continue; const u = rr(left(s) - 5, right(s) + 5), h = rr(14, 23); { const p = pos(s, u).setY(ground(s, 0) + h); leaf(s, p, rr(3, 5.2), 1, p.clone().add(v(0, -2, 0)), 2.2, pick(GREEN)); if (ss(FIN - 150, FIN - 100, s) > (s * 7.13 + i * .37) % 1) leaves.pop(); } }
   }
   // 뒤쪽 숲: 둑 위로 빽빽하게 이어지는 나무들
   for (let s = 0; s < LL; s += 1.5) for (const e of [-1, 1]) { const d = rr(7, 62), S = s + rr(0, 1.5), u = e < 0 ? left(S) - d : right(S) + d; if (noTree(S, u) || fin(S) > .3 && d < 16) continue; back.push({ s: S, p: pos(S, u).setY(TY(S, u) - .4), h: rr(8, 21), row: R() < .6 ? 0 : 1, c: shade(pick([[1.15, 1.35, .9], [.95, 1.25, .85], [1.4, 1.4, .8]]), rr(.75, 1.15)) }); }
@@ -200,8 +204,8 @@ export async function build(k, scene, tick) {
   // 결승 빈터 관중과 밧줄 울타리
   const crowd = [], fence = new Pile();
   for (const e of [-1, 1]) { let prev = null; for (let s = FIN - 95; s < FIN + 25; s += 3) { const u = (e < 0 ? left(s) : right(s)) + e * 1.3, p = pos(s, u).setY(TY(s, u)); fence.tube(p.clone().setY(p.y - .2), p.clone().setY(p.y + 1.05), .05, .045, [.85, .78, .7], 7); if (prev) fence.tube(prev, p.clone().setY(p.y + .95), .02, .02, [1.5, 1.4, 1.2], 5); prev = p.clone().setY(p.y + .95);
-    for (let i = 0; i < 4; i++) if (R() < .8) { const S = s + rr(0, 3), U = (e < 0 ? left(S) : right(S)) + e * rr(1.9, 5.5); crowd.push({ s: S, p: pos(S, U).setY(TY(S, U) + 1.25), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0, c: [.82, .82, .8] }); } } }
-  add(gi(FIN), fence.geo(), plank, { cast: 1 }); people(gi(FIN), crowd, card(T.crowd));
+    for (let i = 0; i < 4; i++) if (R() < .8) { const S = s + rr(0, 3), U = (e < 0 ? left(S) : right(S)) + e * rr(1.9, 5.5); crowd.push({ s: S, p: pos(S, U).setY(TY(S, U)), ry: -K.head(S) - e * 1.1, k: rr(.95, 1.1), i: R() * 16 | 0, c: [.82, .82, .8] }); } } }
+  add(gi(FIN), fence.geo(), plank, { cast: 1 }); people(gi(FIN), crowd, card(T.people));
 
   // 묶음마다 모으기
   piles.forEach(p => { if (!p) return; const g = gi(p.s); if (p.bark.p.length) add(g, p.bark.geo(), bark, { cast: 1 }); if (p.log.p.length) add(g, p.log.geo(), logM, { cast: 1 }); });
@@ -215,7 +219,7 @@ export async function build(k, scene, tick) {
   // 나뭇잎 사이 비스듬한 빛줄기 (가벼운 판 몇 장)
   const sd = k.sun.clone(), shaftM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: { fc: fogU.c, fd: fogU.d },
     vertexShader: 'attribute float al;varying vec2 u;varying float a,d;void main(){u=uv;a=al;vec4 p=modelViewMatrix*vec4(position,1.);d=-p.z;gl_Position=projectionMatrix*p;}',
-    fragmentShader: 'uniform float fd;varying vec2 u;varying float a,d;void main(){float x=sin(u.x*3.1416);float k=x*x*smoothstep(0.,.18,u.y)*pow(1.-u.y,1.4)*a*smoothstep(2.,14.,d)*exp(-fd*fd*d*d);gl_FragColor=vec4(vec3(1.,.9,.62)*k,1.);}' });
+    fragmentShader: 'uniform float fd;varying vec2 u;varying float a,d;void main(){float x=sin(u.x*3.1416);float k=x*x*smoothstep(0.,.18,u.y)*pow(max(1.-u.y,0.),1.4)*a*smoothstep(2.,14.,d)*exp(-fd*fd*d*d);gl_FragColor=vec4(vec3(1.,.9,.62)*k,1.);}' });
   const shafts = G.map(() => ({ p: [], u: [], a: [] }));
   for (let s = 40; s < LL; s += rr(16, 34)) { const o = pos(s, rr(left(s) - 3, right(s) + 3)).setY(ground(s, 0) + rr(16, 24)), ax = sd.clone().negate(), len = rr(24, 36), w = rr(1.4, 3.4), al = rr(.035, .075), S = shafts[G.indexOf(gi(s))];
     for (const q of [ax.clone().cross(v(0, 1, 0)).normalize(), null]) { const n = q || ax.clone().cross(ax.clone().cross(v(0, 1, 0)).normalize()).normalize(), a = o.clone().addScaledVector(n, -w / 2), b = o.clone().addScaledVector(n, w / 2), c2 = b.clone().addScaledVector(ax, len).addScaledVector(n, w * .4), d2 = a.clone().addScaledVector(ax, len).addScaledVector(n, -w * .4);
@@ -227,7 +231,7 @@ export async function build(k, scene, tick) {
 
   // 폭포: 왼쪽 절벽 꼭대기에서 길 위를 넘어 오른쪽 골짜기로 떨어진다
   const Zf = ZZ.fall, H0 = wallH(Zf) - 1, u0 = left(Zf) - wallOff(Zf, H0) + .6;
-  const water = (q, sp, al) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: time, m: { value: T.fall }, k: { value: v(...q) }, sp: { value: sp }, al: { value: al }, ...airOf(fogU) }, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: AIR + 'uniform float t,sp,al,fd;uniform vec3 k,fc;uniform sampler2D m;varying vec2 u;varying vec3 w;void main(){float y=pow(u.y,.62);float a=texture2D(m,vec2(u.x*k.x+k.z,y*k.y+t*sp)).r,b=texture2D(m,vec2(u.x*k.x*2.1+.3,y*k.y*1.7+t*sp*1.35)).r;float e=smoothstep(0.,.22,u.x+(a-.5)*.2)*smoothstep(1.,.78,u.x+(b-.5)*.2);float q=clamp(a*.75+b*.55-.18+u.y*.12,0.,1.);vec3 c=mix(vec3(.5,.58,.55),vec3(1.4,1.46,1.42),q*q);gl_FragColor=vec4(airMix(c,w,fc,fd),clamp(q*1.6+.6,0.,1.)*e*al*smoothstep(1.5,6.,length(w)));}' });
+  const water = (q, sp, al) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: time, m: { value: T.fall }, k: { value: v(...q) }, sp: { value: sp }, al: { value: al }, ...airOf(fogU) }, vertexShader: 'varying vec2 u;varying vec3 w;void main(){u=uv;w=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: AIR + 'uniform float t,sp,al,fd;uniform vec3 k,fc;uniform sampler2D m;varying vec2 u;varying vec3 w;void main(){float y=pow(max(u.y,0.),.62);float a=texture2D(m,vec2(u.x*k.x+k.z,y*k.y+t*sp)).r,b=texture2D(m,vec2(u.x*k.x*2.1+.3,y*k.y*1.7+t*sp*1.35)).r;float e=smoothstep(0.,.22,u.x+(a-.5)*.2)*smoothstep(1.,.78,u.x+(b-.5)*.2);float q=clamp(a*.75+b*.55-.18+u.y*.12,0.,1.);vec3 c=mix(vec3(.5,.58,.55),vec3(1.4,1.46,1.42),q*q);gl_FragColor=vec4(airMix(c,w,fc,fd),clamp(q*1.6+.6,0.,1.)*e*al*smoothstep(1.5,6.,length(w)));}' });
   const sheet = (a, b, du, seg) => { const n = 10, P = [], U = [], I = []; for (let j = 0; j <= seg; j++) { const t = j / seg, h = mix(H0, -105, t), o = (H0 - h) / (H0 + 105); for (let i = 0; i <= n; i++) { const p = pos(mix(a, b, i / n) + (i / n - .5) * o * 6, mix(u0 + du * .3, 10.5 + du, Math.pow(o, .3)) + ns(i * .9, 3) * .5).setY(base(Zf) + h); P.push(p.x, p.y, p.z); U.push(i / n, t); if (j < seg && i < n) { const q = j * (n + 1) + i; I.push(q, q + 1, q + n + 1, q + 1, q + n + 2, q + n + 1); } } } const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); q.setIndex(I); return q; };
   [[[.6, 6.5, 0], .95, .95, 0, Zf - 14, Zf + 14], [[.45, 5, .4], .85, .8, 1.1, Zf - 17, Zf + 17], [[.8, 8, .7], .6, .45, 2.2, Zf - 21, Zf + 21]].forEach(([q, sp, al, du, a, b], i) => { add(Gf, sheet(a, b, du, 40), water(q, -sp, al), { rec: false }).renderOrder = 3 + i; });
   const mists = []; for (let i = 0; i < 40; i++) mists.push([pos(rr(Zf - 30, Zf + 30), rr(right(Zf) + 2, 16), rr(-6, 5)), rr(4, 10), rr(.1, .25)]); for (let i = 0; i < 30; i++) mists.push([pos(rr(Zf - 50, Zf + 50), rr(12, 50), rr(-105, -70)), rr(20, 40), rr(.25, .5)]);
