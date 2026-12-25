@@ -54,7 +54,7 @@ export async function build(k, scene, tick) {
   const snow = (s, u, e) => { const n = fbm(s * .05, u * .05 + 2, 3), w = ss(.3, .75, fbm(s * .011 + 11, u * .018, 3)) * .5; return [(.96 + n * .07 - w * .1) * e, (.97 + n * .07 - w * .06) * e, (1 + n * .05 - w * .02) * e]; }; // 바람 무늬가 진 눈: 그늘은 푸르게
   const packed = (s, u, e) => { const n = fbm(s * .08, u * .3 + 5, 3), tr = ss(.2, 0, Math.abs(Math.abs(u) - .45)) * .07; return [(.95 + n * .07 - tr) * e, (.96 + n * .07 - tr * .8) * e, (.98 + n * .05 - tr * .5) * e]; };
   const face = (s, h, e = 1) => { const st = ns(h * .22 + fbm(s * .015, h * .04, 2) * 2.5, 3) * .5 + .5, sn = ss(.34, .62, fbm(s * .017 + 4, h * .022, 3) + .5 - .25 * ss(-30, -220, h)); return [0, 1, 2].map(i => mix([.42, .55, 1.08][i], [.74, .93, 1.85][i], st) * (.85 + sn * .3) * e); }; // 가파른 벼랑: 눈 사이로 검은 바위 띠
-  const CAP = [.84, .88, .95], snowM = tri({ c: T.snow_c, n: T.snow_n, k: .13, bump: .8, hue: .6, rough: .8 }), trail = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 5.4, 1 / 5.4), bump: .42, rough: .78, env: .5, spark: 1.4 });
+  const CAP = [.84, .88, .95], snowM = tri({ c: T.snow_c, n: T.snow_n, k: .13, bump: .8, hue: .6, rough: .8 }), trail = flat({ c: T.snow_c, n: T.trail_n, rep: new THREE.Vector2(1 / 5.4, 1 / 5.4), bump: .8, rough: .78, env: .5, spark: 1.4 });
   const cliffM = tri({ c: T.crag_c, n: T.crag_n, k: .075, bump: 1.5, hue: .7, cap: [...CAP, .5, .42] }), boulder = tri({ c: T.rock_c, n: T.rock_n, k: .34, bump: 1.2, hue: .7, cap: [...CAP, .55] });
   const NL = 18, NM = 9, NR = 22;
   const P0 = v(), under = (s, u) => { pos(s, u, 0, P0); return lvl(P0.x, P0.z) - 130; }; // 비탈 끝은 그 자리의 구름 밑으로 잠긴다
@@ -88,11 +88,11 @@ export async function build(k, scene, tick) {
   const stG = new THREE.CylinderGeometry(.018, .024, 1.5, 9), stM = new THREE.MeshStandardMaterial({ roughness: .55 }); stakes.forEach((l, i) => one2(G[i], stG, stM, l, { cast: 1 }));
   // 눈 위로 드러난 바위: 길가의 작은 돌과 비탈의 검은 바위 이빨
   const st = [[], [], []];
-  for (let i = 0; i < 380; i++) {
+  for (let i = 0; i < 640; i++) {
     const s = rr(8, F + 60), e = R(); let u, y, q;
     if (e < .3) { q = rr(.15, .5); const A = rr(.05, .75); u = left(s) - .7 - A; y = on(s, -1, A) - q * .3; }
     else if (e < .4) { if (oR(s) > .2) continue; q = rr(.2, .6); const A = rr(.1, 1.1); u = right(s) + .7 + A; y = on(s, 1, A) - q * .3; }
-    else { const A = rr(10, 150); q = rr(.8, 3.6) * (1 + A / 70); const Af = far(s, -1, A); u = left(s) - .7 - Af; y = on(s, -1, Af) - q * .25; }
+    else { const A = 2.2 + 148 * R() ** 1.8; q = rr(.7, 2.6) * (1 + A / 45); const Af = far(s, -1, A); u = left(s) - .7 - Af; y = on(s, -1, Af) - q * .25; }
     st[grp(s)].push({ s, p: pos(s, u).setY(y + q * .05), k: q, sy: q * rr(.6, 1.1), c: k.shade([.5, .56, .62], rr(.7, 1.1)) });
   }
   st.forEach((l, i) => boulders(G[i], l, boulder));

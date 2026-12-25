@@ -1,6 +1,7 @@
 // 세상을 만드는 연장: 재질, 길을 따라 이어 붙인 띠, 상자 쌓기, 등불 굽기
 import * as THREE from 'three';
 import * as K from './track.js';
+import { ST, loadStones, bakeInto } from './stones.js';
 const { mix, ss, clamp, ns, fbm, pos, dirF, dirR, left, right } = K;
 const V3 = THREE.Vector3; export const v = (x, y, z) => new V3(x, y, z), UP = v(0, 1, 0);
 // 낭떠러지가 열리는 자리: 길 가까이는 좁고, 길에서 멀수록(A 미터) 넓고 비스듬하게 번진다. 땅이 길에 직각으로 뚝 잘려 보이지 않게
@@ -11,7 +12,7 @@ export async function makeKit(renderer, tick) {
   const TL = new THREE.TextureLoader(), an = Math.min(8, renderer.capabilities.getMaxAnisotropy()), T = {}, time = { value: 0 };
   // 그림은 맵이 쓸 것만 그때 불러온다: await k.need('이름 이름')
   const wait = {}, need = q => Promise.all(q.split(' ').map(n => wait[n] ||= TL.loadAsync(`a/${n}.webp`).then(t => { T[n] = t; if (!/_n$/.test(n)) t.colorSpace = THREE.SRGBColorSpace; if (!/puff|plants|ivy|people|leaf|imp_/.test(n)) t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = /_n$/.test(n) ? Math.min(an, 4) : an; tick(); }, e => { delete wait[n]; throw e; })));
-  await need('rock_c rock_n sand_c sand_n puff plants people');
+  await Promise.all([need('rock_c rock_n sand_c sand_n puff plants people'), loadStones(an)]);
   const detail = { value: 1 }; // 0이면 가까운 잔무늬와 넓은 얼룩을 줄여 그린다(느린 폰)
   const far = []; // 작은 것은 멀어지면 그리지 않는다: [물체, 보이는 거리]
   const cull = p => { for (const e of far) { if (!e[2]) { const b = e[0].boundingSphere || e[0].geometry.boundingSphere || (e[0].geometry.computeBoundingSphere(), e[0].geometry.boundingSphere); e[0].updateWorldMatrix(true, false); e[2] = b.center.clone().applyMatrix4(e[0].matrixWorld); e[3] = (b.radius + e[1]) ** 2; } e[0].visible = e[2].distanceToSquared(p) < e[3]; } };
@@ -25,9 +26,9 @@ export async function makeKit(renderer, tick) {
   // 세 방향에서 입히는 재질. night면 등불 빛을 꼭짓점에 미리 구워 쓴다. 멀리까지 되풀이가 보이지 않게 같은 무늬를 크게 한 겹, 아주 크게 한 겹 더 얹는다
   // tint를 주면 꼭짓점 색은 얼룩으로만 쓰고(옆면·윗면 모두 곱한다) 옆면 색은 tint, 윗면 색은 top.tint
   // lay [r, g, b]: 군데군데 남은 눈. 꼭짓점 색에서 파랑이 빨강보다 4×q만큼 크면 그 자리에 q(0~1)만큼 쌓인다
-  const tri = ({ c, n, k = .25, ky = k, bump = 1, night = 0, rough = .93, hue = 1, side, cap, top, tint, mono, lay, con = 1 }) => {
+  const tri = ({ c, n, k = .25, ky = k, bump = 1, night = 0, rough = .93, hue = 1, side, cap, top, tint, mono, lay, con = 1, bk = 0 }) => {
     const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0, side: side || THREE.FrontSide, envMapIntensity: night ? .4 : .6 }), M = mean(c), TY = top ? 'tT' : 'tC', MT = top ? 'uT.w' : 'uM.x', near = k > .02 && k < .2 && !night;
-    m.customProgramCacheKey = () => 'tri6' + night + (cap ? (cap[4] ?? 1) + (cap[1] < .4 ? 'm' : 's') : 0) + !!top + near + !!tint + !!mono + !!lay + con; m.onBeforeCompile = s => {
+    m.userData.tri = { c, n, k, ky, bump, rough, hue, cap, top, tint, mono, lay, con }; m.customProgramCacheKey = () => 'tri6' + (bk ? 'b' : '') + night + (cap ? (cap[4] ?? 1) + (cap[1] < .4 ? 'm' : 's') : 0) + !!top + near + !!tint + !!mono + !!lay + con; m.onBeforeCompile = s => {
       Object.assign(s.uniforms, { uLo: detail, ...(tint && { uS: { value: v(...tint) } }), ...(mono && { uH: { value: new THREE.Vector4(...mono) } }), ...(lay && { uY: { value: v(...lay) } }), ...(cap && { uCap: { value: new THREE.Vector4(...cap.slice(0, 4)) } }), ...(top && { tT: { value: top.c }, tU: { value: top.n }, uT: { value: new THREE.Vector4(...(top.tint || [1, 1, 1]), 1 / mean(top.c)) }, uTk: { value: top.k } }), tC: { value: c }, tN: { value: n }, uK: { value: new THREE.Vector4(k, ky, bump, hue) }, uZ: { value: new THREE.Vector2(Math.log2(c.image.width * Math.sqrt(k * ky)), top ? Math.log2(top.c.image.width * top.k) : 0) }, uM: { value: new THREE.Vector2(1 / M, mix(1, 2.6 * M, .4 * hue)) } });
       s.vertexShader = (night ? 'attribute vec3 lm;varying vec3 vLm;' : '') + 'varying vec3 vW,vNW;\n' + s.vertexShader.replace('#include <project_vertex>', `#include <project_vertex>
         vec4 w4=vec4(transformed,1.);vec3 n3=objectNormal;
@@ -51,8 +52,10 @@ uniform float uLo;uniform sampler2D tC,tN;uniform vec4 uK;uniform vec2 uM,uZ;var
         .replace('#include <color_fragment>', lay ? 'float sq=clamp((vColor.b-vColor.r)*.25,0.,1.),sL=smoothstep(.42,.55,sq+(big-1.)*.26+(vast-1.)*.24-(lum-1.)*.08-(1.-B.y)*.16);vec2 cu=(texture2D(tN,vW.xz*.041,1.5).xy*2.-1.)*.9+(texture2D(tN,vW.zx*.23,1.).xy*2.-1.)*.5;diffuseColor.rgb*=vColor.rgr*mix(uS,uT.rgb,B.y);diffuseColor.rgb=mix(diffuseColor.rgb,uY*(.74+.14*clamp(vast,.4,1.8)+.12*clamp(big,.4,1.8))*mix(.8,1.,smoothstep(.5,1.,sL)),sL);' : top ? tint ? 'diffuseColor.rgb*=vColor.rgb*mix(uS,uT.rgb,B.y);' : 'diffuseColor.rgb*=mix(vColor.rgb,uT.rgb,B.y);' : '#include <color_fragment>').replace('#include <normal_fragment_maps>', `vec3 nw=normalize(vNW);{nw=normalize(nw+uK.z*(vec3(0.,nX.y,nX.x)*B.x+vec3(nY.x,0.,nY.y)*B.y+vec3(nZ.x,nZ.y,0.)*B.z)${near ? '+uK.z*(B.y>max(B.x,B.z)?vec3(dU.x,0.,dU.y):B.x>B.z?vec3(0.,dU.y,dU.x):vec3(dU.x,dU.y,0.))' : ''});normal=normalize((viewMatrix*vec4(nw,0.)).xyz)*(gl_FrontFacing?1.:-1.);}${cap ? 'float cp=smoothstep(uCap.w-.14,uCap.w+.14,' + ((cap[4] ?? 1) < 1 ? `mix(normalize(vNW).y,nw.y,${cap[4].toFixed(2)})` : 'nw.y') + (cap[1] < .4 ? '+(lum-1.)*.3+(big-1.)*.42)' : '+(lum-1.)*.1+(big-1.)*.24+(vast-1.)*.22)') + (top ? '*(1.-B.y)' : '') + (cap[1] < .4 ? ';diffuseColor.rgb=mix(diffuseColor.rgb,uCap.rgb*clamp(.12+.5*lum+.38*big,.2,1.5)*vec3(1.+.5*(big-1.)*(lum-.6),1.,1.),cp*.85);' : ';diffuseColor.rgb=mix(diffuseColor.rgb,uCap.rgb*(.8+.2*lum),cp);normal=normalize(mix(normal,normalize((viewMatrix*vec4(normalize(vNW),0.)).xyz),cp*.6));') : ''}${lay ? 'normal=normalize(mix(normal,(viewMatrix*vec4(normalize(normalize(vNW)+vec3(cu.x,0.,cu.y)),0.)).xyz,sL*.92));' : ''}`)
         .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness-.12+.12*lum,.5,1.);').replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n' + DRY)
         .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n' + (night ? 'reflectedLight.directDiffuse*=0.;reflectedLight.indirectDiffuse+=diffuseColor.rgb*vLm*(.55+.45*dot(nw,normalize(vNW)));' : ''));
+      if (bk) bakeInto(s);
     }; return m;
   };
+  const stony = m => m.userData.stony ||= m.userData.tri ? tri({ ...m.userData.tri, bk: 1 }) : m; // 같은 재질에 구운 바위 그림을 끼운 짝
   // 먼 산줄기: 진짜 알프스의 높낮이와 면 방향 그림. 가파른 곳은 바위가 드러나고 완만한 곳은 눈(또는 재, 풀)이 덮으며, 산끼리 서로 그늘을 드리운다
   // o: { at: 가운데, r: [안, 산이 시작하는 곳, 밖] 반지름, TL: 높낮이 한 바퀴 길이, ox, oz: 밀기, y(x, z, h): 높이, amp(x, z): 결의 세기 0~1, rock, top: 바위와 덮개의 색, line: [덮개가 버티는 기울기 아래, 위], hi: [높이, 1미터마다 덮개가 느는 정도], k: 바위 무늬 크기, col(x, z, y): 얼룩, low: { c, y: [아래, 위] }: 그 높이 아래의 덮개는 눈 대신 이 색(풀) }
   let alpH; const alpine = async () => { await need('alps_n crag_c'); return alpH ||= new Uint16Array(await (await fetch('a/alps.bin')).arrayBuffer()); };
@@ -241,19 +244,19 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.,.45)*directLight.colo
     return { m: new THREE.MeshStandardMaterial({ map, roughnessMap: ro, roughness: 1, metalness: 0, vertexColors: true, envMapIntensity: 1.6 }), uv: i => [i / 4 + .002, 0, (i + 1) / 4 - .002, 0, (i + 1) / 4 - .002, 1, i / 4 + .002, 1] }; })();
   // 나무: 진짜 나무 모델(전나무 셋, 넓은잎나무 둘)을 여덟 방향에서 찍어 둔 색과 면 방향 그림. 판은 늘 보는 쪽을 향하고, 어느 쪽에서 보는지에 따라 가까운 두 그림을 섞는다
   // list: { s, p: 밑동, h: 키(미터), c: 물들일 색, row: 그루 종류(없으면 자리마다 다르게), w: 너비 배수(.2~1.8, 사이프러스는 전나무를 좁혀 쓴다), low: 1이면 가지가 땅까지 내려온 그루(트인 데 홀로 자란 전나무) }
-  const LIFT = { fir: 2.1, leaf: 2.9 }, IMP = { fir: [[7.239, 19.304, -.269], [6.59, 17.573, -1.846], [7.265, 19.373, -2.52]], leaf: [[26.362, 26.362, -3.593], [5.963, 5.963, -.727]] }, treeM = {};
+  const LIFT = { fir: 2.1, leaf: 2.9, snowfir: 1.6, spruce: 1.5 }, BF = [6, 16, -.15], IMP = { snowfir: [BF, BF, BF], spruce: [BF, BF, BF], fir: [[7.239, 19.304, -.269], [6.59, 17.573, -1.846], [7.265, 19.373, -2.52]], leaf: [[26.362, 26.362, -3.593], [5.963, 5.963, -.727]] }, treeM = {};
   async function trees(g, kind, list) {
     if (!list.length) return; await need(`imp_${kind} imp_${kind}_n`); const fr = IMP[kind], rows = fr.length;
     const M = treeM[kind] ||= (() => { const uni = { nmap: { value: T[`imp_${kind}_n`] }, fr: { value: [0, 1, 2].map(i => v(...(fr[i] || [0, 0, 0]))) } }, vert = (s, dep) => { Object.assign(s.uniforms, uni);
         s.vertexShader = 'attribute vec3 iPos,iD,iT;uniform vec3 fr[3];varying vec2 u0,u1;varying float bl,vY;varying vec3 vR,vF,vT;\n' + s.vertexShader.replace('#include <begin_vertex>', `float rw=floor(iD.z+.5),wd=1.+(iD.z-rw)*2.,cr=iD.x>8.?.33:0.;vec3 f=fr[int(rw)],ip=(modelMatrix*vec4(iPos,1.)).xyz,tc=${dep ? 'vec3(viewMatrix[0][2],viewMatrix[1][2],viewMatrix[2][2])' : 'cameraPosition-ip'};tc.y=0.;tc=normalize(tc);vec3 r=vec3(tc.z,0.,-tc.x);
           float a=(atan(tc.x,tc.z)-iD.x)*8./6.2831853,k=mod(a,8.),k0=floor(k);bl=k-k0;vec2 q=vec2(position.x+.5,mix(cr,1.,position.y));float vv=(${rows}.-1.-rw+q.y)/${rows}.;u0=vec2((k0+q.x)/8.,vv);u1=vec2((mod(k0+1.,8.)+q.x)/8.,vv);
           vR=r;vF=tc;vT=iT;vY=position.y;vec3 transformed=iPos+transpose(mat3(modelMatrix))*(r*(position.x*f.x*iD.y*wd)+vec3(0.,((cr>0.?0.:f.z)+position.y*f.y*(1.-cr))*iD.y,0.));`);
-        s.fragmentShader = 'uniform sampler2D nmap;varying vec2 u0,u1;varying float bl,vY;varying vec3 vR,vF,vT;\n' + s.fragmentShader.replace('#include <map_fragment>', dep ? 'diffuseColor.a*=mix(texture2D(map,u0).a,texture2D(map,u1).a,bl);' : 'diffuseColor*=mix(texture2D(map,u0),texture2D(map,u1),bl);diffuseColor.rgb*=vT*' + LIFT[kind].toFixed(2) + '*mix(.55,1.,smoothstep(0.,.45,vY));')
+        s.fragmentShader = 'uniform sampler2D nmap;varying vec2 u0,u1;varying float bl,vY;varying vec3 vR,vF,vT;\n' + s.fragmentShader.replace('#include <map_fragment>', dep ? 'diffuseColor.a*=mix(texture2D(map,u0).a,texture2D(map,u1).a,bl);' : 'diffuseColor*=mix(texture2D(map,u0),texture2D(map,u1),bl);diffuseColor.rgb*=vT*' + LIFT[kind].toFixed(2) + '*mix(' + (kind === 'snowfir' ? '.8' : '.55') + ',1.,smoothstep(0.,.45,vY));')
           .replace('#include <normal_fragment_begin>', 'float faceDirection=1.;vec3 nq=mix(texture2D(nmap,u0).xyz,texture2D(nmap,u1).xyz,bl)*2.-1.;vec3 normal=normalize((viewMatrix*vec4(vR*nq.x+vec3(0.,1.,0.)*nq.y+vF*nq.z,0.)).xyz);vec3 nonPerturbedNormal=normal;')
           .replace('#include <alphatest_fragment>', 'diffuseColor.a=clamp((diffuseColor.a-.42)/max(fwidth(diffuseColor.a),1e-4)+.5,0.,1.);if(diffuseColor.a<.06)discard;')
           .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
 #if NUM_DIR_LIGHTS > 0
-reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.,.5)*directLight.color*(pow(max(dot(-geometryViewDir,directLight.direction),0.),5.)*.25+.085);
+reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.,.5)*directLight.color*(pow(max(dot(-geometryViewDir,directLight.direction),0.),5.)*.25+.085)${kind === 'snowfir' ? '*.3' : ''};
 #endif`); };
       const m = new THREE.MeshLambertMaterial({ map: T[`imp_${kind}`], alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), d = new THREE.MeshDepthMaterial({ map: T[`imp_${kind}`], alphaTest: .42, side: THREE.DoubleSide }); m.customProgramCacheKey = () => 'tree' + kind; d.customProgramCacheKey = () => 'treeD' + kind; m.onBeforeCompile = s => vert(s, 0); d.onBeforeCompile = s => vert(s, 1); return [m, d]; })();
     const base = new THREE.PlaneGeometry(1, 1).translate(0, .5, 0), by = {}; for (const e of list) (by[e.s / 90 | 0] ||= []).push(e);
@@ -271,17 +274,23 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.,.5)*directLight.color
     g.setAttribute('color', new THREE.BufferAttribute(col, 3)); return g;
   };
   const RK = {}, rk = (d, n) => RK[d] ||= Array.from({ length: n }, (_, i) => crag(d, i * 7 + d * 31 + 1));
+  // 블렌더로 새긴 바위를 놓는다. 90미터 묶음마다 세 가지만 골라 그리는 횟수를 아낀다. e.q를 주면 그 모양, e.ry·rx·rz도 정할 수 있다
+  const hewn = (g, list, mat, lod, o) => { const by = {}; for (const e of list) { const h = hash(e.p.x, e.p.z, 6.6), q = e.q ?? ((e.s / 90 | 0) * 3 + (h * 3 | 0)) % 8; (by[q] ||= []).push(e); }
+    for (const q in by) along(g, ST.geo[q][lod], stony(mat), by[q].map(e => { const h = hash(e.p.x, e.p.z, 4.4), h2 = hash(e.p.z, e.p.x, 9.2), h3 = hash(e.p.y, e.p.x, 1.7), t = .9 + h3 * .3, u = q > 4 ? .4 : 1; return { s: e.s, p: e.p, ry: e.ry ?? h * 6.28, rx: e.rx ?? (h2 - .5) * .7 * u, rz: e.rz ?? (h3 - .5) * .6 * u, sx: e.k * (.95 + h2 * .3), sy: e.sy ? e.sy * 1.35 : e.k * (.85 + h * .4), sz: e.k * (.9 + h3 * .35), c: e.c && e.c.map(x => x * t) }; }), o); };
   // list: { s, p: 가운데, k: 반지름(미터), sy, c }. 같은 돌이 되풀이되어 보이지 않게 방향과 비율을 자리마다 바꾼다
-  const boulders = (g, list, mat, o = {}) => { for (const [lo, hi, d, n, reach] of [[0, .07, 0, 1, 45], [.07, .2, 1, 1, 90], [.2, .8, 3, 2, 260], [.8, 1e9, 6, 2, 0]]) { const l = list.filter(e => e.k >= lo && e.k < hi); if (l.length) rk(d, n).forEach((geo, i) => along(g, geo, mat, l.filter(e => (hash(e.p.x, e.p.z, 6.6) * n | 0) === i).map(e => { const h = hash(e.p.x, e.p.z, 4.4), h2 = hash(e.p.z, e.p.x, 9.2), h3 = hash(e.p.y, e.p.x, 1.7), t = .86 + h3 * .28; return { s: e.s, p: e.p, ry: h * 6.28, rx: e.rx ?? (h2 - .5) * .9, rz: e.rz ?? (h3 - .5) * .7, sx: e.k * (.85 + h2 * .4), sy: (e.sy || e.k * (.6 + h * .4)) * 1.1, sz: e.k * (.82 + h3 * .4), c: e.c && e.c.map(q => q * t) }; }), { cast: lo > .05, rec: 1, reach, ...o })); } };
+  const boulders = (g, list, mat, o = {}) => { for (const [lo, hi, d, n, reach] of [[0, .07, 0, 1, 45], [.07, .2, 1, 1, 90], [.2, .8, 3, 2, 260], [.8, 1e9, 6, 2, 0]]) { const l = list.filter(e => e.k >= lo && e.k < hi); if (l.length && lo >= .2 && mat.userData.tri) hewn(g, l, mat, lo < .8 ? 1 : 0, { cast: 1, rec: 1, reach, ...o }); else if (l.length) rk(d, n).forEach((geo, i) => along(g, geo, mat, l.filter(e => (hash(e.p.x, e.p.z, 6.6) * n | 0) === i).map(e => { const h = hash(e.p.x, e.p.z, 4.4), h2 = hash(e.p.z, e.p.x, 9.2), h3 = hash(e.p.y, e.p.x, 1.7), t = .86 + h3 * .28; return { s: e.s, p: e.p, ry: h * 6.28, rx: e.rx ?? (h2 - .5) * .9, rz: e.rz ?? (h3 - .5) * .7, sx: e.k * (.85 + h2 * .4), sy: (e.sy || e.k * (.6 + h * .4)) * 1.1, sz: e.k * (.82 + h3 * .4), c: e.c && e.c.map(q => q * t) }; }), { cast: lo > .05, rec: 1, reach, ...o })); } };
   // 길가: 가장자리를 따라 잔돌과 풀을 불규칙하게 흩뿌려 자로 잰 듯한 선을 없앤다
   // o: { L(s), R(s): 양쪽 가장자리 u, y(s, u): 땅 높이, n: 1미터에 돌 몇 개, c: 돌 색(함수면 s마다), kx: 가장 큰 돌, mat, g: 1미터에 풀 몇 포기, q: 풀 종류들, gc: 풀 색, k: 풀 크기, w: 바깥으로 퍼지는 폭, cut: 바깥이 낭떠러지인 쪽(-1 왼쪽, 1 오른쪽, 2 둘 다, 또는 (s, 쪽) => 참·거짓), skip(s, 쪽), '-1'·1: 그 쪽만 다르게 }
   const verge = (g, s0, s1, both) => {
-    const R = K.rnd((s0 * 13 + s1) | 0), A = [], B = [];
+    const R = K.rnd((s0 * 13 + s1) | 0), A = [], B = [], LG = [];
     for (const e of [-1, 1]) { const o = { ...both, ...both[e] }, y = o.y || K.ground, w = o.w ?? .7, E = e < 0 ? o.L : o.R; if (!E) continue;
       const put = (n, f) => { for (let i = 0, m = (s1 - s0) * n; i < m; i++) { const s = s0 + R() * (s1 - s0), clump = ns(s * .37 + e * 9, n) * .5 + .5; if (R() > .25 + clump * .95 || o.skip?.(s, e)) continue; const q = R(), d = ((typeof o.cut === 'function' ? o.cut(s, e) : o.cut === e || o.cut === 2) ? -.06 - q * q * .5 : q < .3 ? -q * .9 : (q - .3) * 1.43 * (q - .3) * 1.43) * w; f(s, E(s) + e * d, d); } };
       put(o.n ?? 3, (s, u) => { const k = .02 + Math.pow(R(), 5) * (o.kx ?? .2), oc = typeof o.c === 'function' ? o.c(s) : o.c; A.push({ s, p: pos(s, u).setY(y(s, u) + k * .1), k, c: shade(oc || [1, 1, 1], .75 + R() * .5) }); });
       if (o.g) put(o.g, (s, u, d) => { const k = (o.k || .5) * (.55 + R() * .8) * (d < 0 ? .6 : 1); B.push({ s, p: pos(s, u).setY(y(s, u)), ry: R() * 6.28, k, q: (o.q || [3])[R() * (o.q || [3]).length | 0], c: shade(o.gc || [1, 1, 1], .8 + R() * .4) }); });
-    } boulders(g, A, both.mat || pebble); if (B.length) bushes(g, B);
+      // 벼랑 끝: 부서져 튀어나온 바위 턱 조각을 이어 놓아 자로 자른 듯한 선을 없앤다. 윗면은 길보다 조금만 높다
+      if (o.cut && o.ledge !== 0) for (let s = s0 + 1; s < s1 - 1; s += .9 + R() * 1.5) { const cl = ns(s * .11 + e * 5, 7) * .5 + .5, a = R(), b = R(), c = R(), dd = R(); if (!(both.lm || both.mat || pebble).userData.tri) break; if (!(typeof o.cut === 'function' ? o.cut(s, e) : o.cut === e || o.cut === 2) || o.skip?.(s, e) || a > .5 + cl * .75) continue;
+        const k = .38 + b * b * .95 * (.5 + cl), u = E(s) + e * k * (.12 + c * .3), q = 8 + (dd * 4 | 0), oc = both.lc || (typeof o.c === 'function' ? o.c(s) : o.c), sy = k * (.8 + c * .5), p = pos(s, u); p.y = Math.min(y(s, E(s) - e * .1), y(s, E(s) - e * .1 + .001)) - ST.hi[q] * sy + .03 + .16 * a * k; LG.push({ s, p, k, q, sy: sy / 1.35, ry: -K.head(s) + Math.PI / 2 + (c - .5) * 1.1 + (dd > .5 ? Math.PI : 0), rx: (b - .5) * .16, rz: (a - .5) * .2, c: shade(oc || [1, 1, 1], .85 + R() * .35) }); }
+    } boulders(g, A, both.mat || pebble); if (LG.length) boulders(g, LG, both.lm || both.mat || pebble); if (B.length) bushes(g, B);
   };
   const pebble = tri({ c: T.rock_c, n: T.rock_n, k: 1.1, bump: 1.1, hue: .5 });
   // 천: 두 기둥 사이에 걸린 현수막. 아래로 처지고 바람에 주름이 진다. cloth(s, 왼쪽 u, 오른쪽 u, 아래 높이, 폭) → 모양, clothM(글, 바탕색, 글자색) → 재질
@@ -299,5 +308,5 @@ reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.,.5)*directLight.color
   const portal = (g, s, col, rings, o = {}) => { const N = 33, D = o.down ? 9 : 0, M = N + D, f = dirF(s), q = new THREE.BufferGeometry(), P = [], C = [], I = []; for (let k = 0; k <= rings; k++) for (let j = 0; j < M; j++) { const e = k === 0 ? 0 : Math.pow(k / rings, 1.6) * 52 + .6, dn = Math.max(0, j - N + 1) / (D || 1), a = arch(s, Math.min(j, N - 1), N, e), u = a[0] + dn * dn * e * .15, h = a[1] - dn * dn * (o.down || 0), w = e ? fbm(u * .09 + 3, h * .09, 4) : 0, p = pos(s, u + w * e * .1, h - e * .16).addScaledVector(f, k ? w * (2 + e * .22) + e * .16 - 1 : 0); P.push(p.x, p.y, p.z); C.push(...col(clamp(h / 45, 0, 1), k)); if (k < rings && j < M - 1) { const i = k * M + j; I.push(i, i + 1, i + M, i + 1, i + M + 1, i + M); } } q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); q.setIndex(I); q.computeVertexNormals(); add(g, q, o.mat || rock2); };
   const floor = (g, s0, s1, cA, cB) => ribbon(g, dirt, s0, s1, 1.2, 9, (s, j) => { const u = mix(left(s) - .9, right(s) + .9, j / 8), a = ss(26, 0, s - s0), b = ss(34, 0, s1 - s); return [u, K.ground(s, u), ...[0, 1, 2].map(i => .05 + cA[i] * a * .7 + cB[i] * b * .9)]; });
   const bore = (g, s0, s1, cA, cB) => { const M = 20; ribbon(g, rock2, s0, s1, 1.2, M, (s, j) => { const a = ss(26, 0, s - s0), b = ss(34, 0, s1 - s); return [...arch(s, j, M), ...[0, 1, 2].map(i => .045 + cA[i] * a * .8 + cB[i] * b)]; }, { rel: 1, flip: 1 }); floor(g, s0, s1, cA, cB); };
-  return { T, time, an, sun, need, cull, fresh() { far.length = 0; }, detail, shade, pebble, plantM, hash, trees, boulders, verge, ivy, foliage, fronds, pane, cloth, clothM, gate, add, tri, fine, flat, card, lamps, peaks, sea, bake, ribbon, mound, big, onto, grid, Pile, frameAt, inst, along, people, bushes, blob, bill, rock, rock2, dirt, portal, bore };
+  return { T, time, an, sun, need, cull, fresh() { far.length = 0; }, detail, shade, stony, along, pebble, plantM, hash, trees, boulders, verge, ivy, foliage, fronds, pane, cloth, clothM, gate, add, tri, fine, flat, card, lamps, peaks, sea, bake, ribbon, mound, big, onto, grid, Pile, frameAt, inst, along, people, bushes, blob, bill, rock, rock2, dirt, portal, bore };
 }

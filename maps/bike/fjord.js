@@ -117,7 +117,7 @@ export async function build(k, scene, tick) {
     const sq = snowQ(s, a, y), h = (3.4 + 9.5 * Math.pow(R(), 1.5)) * (1 + a / 400) * mix(.7, 1, ss(200, 900, s)), t = { s, low: R() < .86 ? 1 : 0, p: pos(s, uOf(s, e, a)).setY(y - .15), h, c: k.shade([mix(1.4, 2.3, sq), mix(1.55, 2.5, sq), mix(1.15, 3.1, sq)], rr(.75, 1.15)) };
     if (sq < .3 && R() < .3) birch[grp(s)].push({ ...t, h: h * .62, row: 1, c: k.shade([1.05, 1.1, .8], rr(.75, 1.1)) }); else pines[grp(s)].push(t);
   }
-  for (const i of [0, 1, 2]) { await trees(G[i], 'fir', pines[i]); await trees(G[i], 'leaf', birch[i]); } tick();
+  for (const i of [0, 1, 2]) { await trees(G[i], 'spruce', pines[i]); await trees(G[i], 'leaf', birch[i]); } tick();
   // 풀 무더기: 고개 아래쪽, 능선 둘레, 마을 둑
   const grass = [[], [], []]; for (let i = 0; i < 3300; i++) { const s = rr(380, F + 40), e = R() < .5 ? -1 : 1, d = w1(s), a = rr(.25, d > .5 ? 8 : 12) * rr(.35, 1); if (e > 0 && oR(s) > .2 && a > 1.2) continue; if (R() > ns(s * .11 + e * 7, a * .4) * .5 + .75) continue; const y = gy(s, e, a); if (snowQ(s, a, y) > .35) continue; const q = R(); grass[grp(s)].push({ s, p: pos(s, uOf(s, e, a)).setY(y - .03), ry: rr(0, 6), k: q < .82 ? rr(.35, .85) : rr(.5, 1.1), q: q < .82 ? 3 : q < .9 ? 6 : q < .96 ? 5 : 1, c: k.shade(q < .82 && R() < .22 ? [1.2, 1.12, .85] : [.95, 1.08, .8], rr(.75, 1.15)) }); }
   grass.forEach((l, i) => l.length && bushes(G[i], l));

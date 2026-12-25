@@ -198,7 +198,8 @@ export async function build(k, scene, tick) {
   for (let i = 0; i < 420; i++) { const s = rr(10, F + 40); if (wetAt(s) > .3) continue; const q = R() < .85 ? rr(.12, .45) : rr(.5, 1.1), u = left(s) - rr(.3, 1.1); st[grp(s)].push({ s, p: pos(s, u).setY(ground(s, u) + q * .05), ry: rr(0, 6), rx: rr(-.4, .4), k: q, sy: q * rr(.45, .75) }); }
   st.forEach((l, i) => { if (!l.length) return; const m = k.inst(G[i], stones, rockM, l.length, (dd, j) => { const e = l[j]; dd.position.copy(e.p); dd.rotation.set(e.rx, e.ry, 0); dd.scale.set(e.k, e.sy, e.k); return [.85, 0, 0]; }, { cast: 1, rec: 1 }); m.frustumCulled = true; m.computeBoundingSphere(); });
   // 길 양쪽에 흩어진 잔돌과 마른 풀
-  [[4, 850], [850, 1700], [1700, L - 4]].forEach(([a, b], i) => k.verge(G[i], a, b, { mat: rockM, c: [.95, 0, 0], gc: [1.35, 1.12, .7], q: [3, 3, 1], k: .4, L: s => left(s) - .35, R: s => right(s) + .3, '-1': { n: 4, kx: .24, g: 1.2, w: .6 }, 1: { n: 3, kx: .2, g: 1.6, w: .6, cut: s => oR(s) > .3 }, skip: s => wetAt(s) > .1 || K.rampAt(s, 0) > .05 }));
+  const ledgeM = k.tri({ c: k.T.rock_c, n: k.T.rock_n, k: .3, bump: 1.3, hue: .5 });
+  [[4, 850], [850, 1700], [1700, L - 4]].forEach(([a, b], i) => k.verge(G[i], a, b, { mat: rockM, lm: ledgeM, lc: [1.25, .82, .5], c: [.95, 0, 0], gc: [1.35, 1.12, .7], q: [3, 3, 1], k: .4, L: s => left(s) - .35, R: s => right(s) + .3, '-1': { n: 4, kx: .24, g: 1.2, w: .6 }, 1: { n: 3, kx: .2, g: 1.6, w: .6, cut: s => oR(s) > .3 }, skip: s => wetAt(s) > .1 || K.rampAt(s, 0) > .05 }));
   tick();
 
   // ── 문과 관중 ──

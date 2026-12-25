@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as K from './track.js';
+import { ST } from './stones.js';
 
 // 이음매를 먼저 용접해야 면 경계에서도 법선이 이어진다.
 function core(detail) {
@@ -92,32 +93,26 @@ function stone(base, s, u, r, h, rand, tint, small) {
 }
 
 export function makeRocks(W0, list, tint) {
-  const group = new THREE.Group(), chunks = new Map();
-  group.matrixAutoUpdate = false;
+  const group = new THREE.Group(), chunks = new Map(), big = new Map(); group.matrixAutoUpdate = false;
   if (!list.length) return group;
   // tint: [빨강, 초록, 파랑, 1이면 눈이 얹힘] 또는 코스 위치마다 달라지는 함수
-  const stoneMat = {}, matOf = snow => stoneMat[snow] ||= W0.tri({ c: W0.T.rock_c, n: W0.T.rock_n, k: .35, bump: 1.4, hue: .8, cap: snow ? [.84, .88, .95, .74] : undefined });
-  // 최대 40 × (20 × 11² + 14 × 80) = 141,600 삼각형
-  const rock = core(10), chip = core(1);
+  const chipMat = {}, matOf = snow => chipMat[snow] ||= W0.tri({ c: W0.T.rock_c, n: W0.T.rock_n, k: .35, bump: 1.4, hue: .8, cap: snow ? [.84, .88, .95, .74] : undefined });
+  const chip = core(1), d = new THREE.Object3D(), up = new THREE.Vector3(0, 1, 0), nm = new THREE.Vector3(), q0 = new THREE.Quaternion(), col = new THREE.Color();
   for (const { s, u, r, h, k } of list) {
-    const tone = typeof tint === 'function' ? tint(s) : tint, key = Math.floor(s / 200) + (tone[3] ? 'n' : '');
+    const tone = typeof tint === 'function' ? tint(s) : tint, snow = tone[3] ? 'n' : '', key = Math.floor(s / 200) + snow, rand = K.rnd(1 + ((k >>> 0) % 2147483646));
+    // 큰 바위: 블렌더로 새긴 여덟 가지 가운데 하나를 땅 기울기에 맞춰 묻는다. 가로 반지름과 높이는 부딪히는 크기와 같다
+    const q = rand() * 8 | 0, sink = .16 + r * .16, o = K.pos(s, u), e = .5, R = K.dirR(s), F = K.dirF(s), gx = (K.ground(s, u + e) - K.ground(s, u - e)) / (2 * e), gz = (K.ground(s + e, u) - K.ground(s - e, u)) / (2 * e), sy = (h + sink) / (ST.hi[q] - ST.lo[q]), t = .9 + rand() * .3;
+    nm.set(-gx * R.x - gz * F.x, 1, -gx * R.z - gz * F.z).normalize(); d.quaternion.setFromUnitVectors(up, nm).multiply(q0.setFromAxisAngle(up, rand() * 6.283)); d.scale.set(r, sy, r); d.position.set(o.x, K.ground(s, u), o.z).addScaledVector(nm, -sink - ST.lo[q] * sy); d.updateMatrix();
+    const bk = key + '|' + q; if (!big.has(bk)) big.set(bk, []); big.get(bk).push([d.matrix.clone(), [tone[0] * t, tone[1] * t, tone[2] * t]]);
     if (!chunks.has(key)) chunks.set(key, []);
-    const parts = chunks.get(key), rand = K.rnd(1 + ((k >>> 0) % 2147483646));
-    parts.push(stone(rock, s, u, r, h, rand, tone, false));
-    // 자갈은 한쪽에 조금 더 모이도록 흩뿌린다.
-    const count = 6 + Math.floor(rand() * 9), side = rand() * 2 * Math.PI;
-    for (let i = 0; i < count; i++) {
-      const a = side + (rand() - .5) * (i < 4 ? 1.7 : 2 * Math.PI);
-      const size = .05 + .2 * rand() ** 2, dist = r * .94 + size * .5 + .4 * rand() ** 2;
-      parts.push(stone(chip, s + Math.sin(a) * dist, u + Math.cos(a) * dist,
-        size * .5, size * (.32 + .43 * rand()), rand, tone, true));
+    const parts = chunks.get(key), count = 6 + Math.floor(rand() * 9), side = rand() * 2 * Math.PI;
+    for (let i = 0; i < count; i++) { // 자갈은 한쪽에 조금 더 모이도록 흩뿌린다
+      const a = side + (rand() - .5) * (i < 4 ? 1.7 : 2 * Math.PI), size = .05 + .2 * rand() ** 2, dist = r * .94 + size * .5 + .4 * rand() ** 2;
+      parts.push(stone(chip, s + Math.sin(a) * dist, u + Math.cos(a) * dist, size * .5, size * (.32 + .43 * rand()), rand, tone, true));
     }
   }
-  for (const [key, parts] of chunks) {
-    const mesh = new THREE.Mesh(mergeGeometries(parts), matOf(String(key).endsWith('n') ? 1 : 0));
-    mesh.matrixAutoUpdate = false;
-    mesh.castShadow = mesh.receiveShadow = true;
-    group.add(mesh);
-  }
+  const put = m => { m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; group.add(m); };
+  for (const [key, l] of big) { const [a, q] = key.split('|'), m = new THREE.InstancedMesh(ST.geo[q][0], W0.stony(matOf(a.endsWith('n') ? 1 : 0)), l.length); l.forEach(([x, c], i) => { m.setMatrixAt(i, x); m.setColorAt(i, col.setRGB(...c)); }); m.computeBoundingSphere(); put(m); }
+  for (const [key, parts] of chunks) put(new THREE.Mesh(mergeGeometries(parts), matOf(key.endsWith('n') ? 1 : 0)));
   return group;
 }
