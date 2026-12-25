@@ -1,5 +1,6 @@
 // 서킷: 솔숲 서킷을 세 바퀴 도는 포뮬러 경주. 차 뒤 낮은 카메라, 흐린 하늘, 빠를수록 화면 가장자리가 번진다
 import * as THREE from 'three';
+import * as bgm from './music.js?v=041';
 import { capPR, onQuality, mountBar } from './gq.js';
 import { fbm, rnd, clamp, mix, ss } from './track.js';
 import { CIRCUITS } from './maps.js';
@@ -428,7 +429,7 @@ const puff = (r, c, a, sz = 1) => { const s = md(r.d), f = fwd(s), p = pos(s - 1
 // ── 소리: 엔진은 톱니파를 깎아 만들고, 부딪는 소리와 관중은 녹음을 쓴다 ──
 const au = { A: null, on: localStorage.getItem('naerimak-mute') !== '1', B: {} };
 function audioStart() {
-  if (au.A) { au.A.resume(); return; } try { au.A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const A = au.A;
+  if (au.A) { au.A.resume(); return; } try { au.A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const A = au.A; bgm.attach(A);
   const cp = A.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; au.out = A.createGain(); au.out.gain.value = au.on ? .7 : 0; au.out.connect(cp).connect(A.destination);
   const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.2); }
   const eng = (g0) => { const shaper = A.createWaveShaper(); shaper.curve = cv; const o1 = A.createOscillator(), o2 = A.createOscillator(), o3 = A.createOscillator(), mx = A.createGain(), lp = A.createBiquadFilter(), g = A.createGain(), pan = A.createStereoPanner ? A.createStereoPanner() : A.createGain(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o3.type = 'square'; const g3 = A.createGain(); g3.gain.value = .25; o1.connect(mx); o2.connect(mx); o3.connect(g3).connect(mx); mx.gain.value = .5; lp.type = 'lowpass'; lp.Q.value = 2; mx.connect(shaper).connect(lp); lp.connect(g); g.gain.value = 0; g.connect(pan).connect(au.out); for (const o of [o1, o2, o3]) o.start(); return { o1, o2, o3, lp, g, pan, g0 }; };
@@ -581,7 +582,7 @@ const brake = a => { inp.brk = a; el.b.classList.toggle('on', !!a); setT(); }; e
 addEventListener('keydown', e => { if (e.repeat) return; key[e.code] = 1; if (/ArrowUp|KeyW|ShiftLeft|ShiftRight/.test(e.code)) inp.nos = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if ((e.code === 'Enter' || e.code === 'Space') && (state === 'menu' || body.classList.contains('done'))) { go(); return; } if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') brake(1); setT(); });
 addEventListener('keyup', e => { key[e.code] = 0; if (e.code === 'Space' || e.code === 'ArrowDown' || e.code === 'KeyS') brake(0); setT(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { touch.clear(); for (const k in key) key[k] = 0; brake(0); });
 document.addEventListener('visibilitychange', () => { paused = document.hidden; last = 0; if (au.A) document.hidden ? au.A.suspend() : au.A.resume(); });
-const showMute = () => { if (au.out) au.out.gain.setTargetAtTime(au.on ? .7 : 0, au.A.currentTime, .05); $('#mute .w').setAttribute('d', au.on ? 'M15.5 8.8a4.5 4.5 0 0 1 0 6.4M18.3 6a8.5 8.5 0 0 1 0 12' : 'M16 9.5l5 5M21 9.5l-5 5'); }; $('#mute').onclick = () => { au.on = !au.on; localStorage.setItem('naerimak-mute', au.on ? '0' : '1'); showMute(); $('#mute').blur(); }; showMute();
+bgm.button($('#mute'), q => { au.on = !q; if (au.out) au.out.gain.setTargetAtTime(au.on ? .7 : 0, au.A.currentTime, .05); }); bgm.watch(() => state, () => 'circuit');
 const full = () => { const d = document.documentElement; if (!matchMedia('(pointer:coarse)').matches || document.fullscreenElement || document.webkitFullscreenElement) return; const fq = d.requestFullscreen || d.webkitRequestFullscreen; try { fq?.call(d, { navigationUI: 'hide' })?.catch?.(() => { }); } catch { } };
 function go() { if (state === 'load') return; audioStart(); askTilt(); full(); tilt.n = null; reset(); mode('run'); state = 'go'; count = .001; outAt = 4.0 + .5 + Math.random() * .9; lights(0); $('#lights').classList.add('on'); document.activeElement?.blur(); }
 // 처음 화면: 자전거 게임으로 가거나 이 서킷 메뉴로 돌아온다
