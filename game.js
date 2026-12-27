@@ -117,7 +117,7 @@ function knock(r, kind, q) { // 넘어짐 시작: 몸은 앞으로 날아가고 
   Object.assign(b, { s: r.s + .3, u: r.u, y: r.y + 1, vs: r.v * (fall ? .5 : .78), vu: fall ? 3.4 : side * 1.4 + r.vu * .3, vy: fall ? 1.6 : 2.7 + r.v * .06, rest: 0, hit: 0 }); b.q.identity(); b.w.set(fall ? 2.4 : 7.5 + Math.random() * 2, (Math.random() - .5) * 3, (Math.random() - .5) * 3 - (fall ? 2.5 : 0));
   r.bs = r.v * (fall ? .5 : .25); r.vy = fall ? 1 : 3; r.vu = fall ? 2.4 : -side * 1.2; r.fw = fall ? 2 : 9; r.lw = (Math.random() - .5) * 3; r.air = r.big = r.bo = 0; r.v = 0;
   if (r !== me) { const d = Math.hypot(r.s - me.s, r.u - me.u); if (d < 30) { snd.whoosh(.45); if (!r.off) snd.scream(fall, d, .06); } return; } inp.x = 0; hit = fall ? .12 : .28; shake = fall ? .8 : 2.2; kick = 1;
-  snd.scream(fall, 0, fall ? .12 : .15); bgm.duck(fall ? 2.5 : 1, fall ? .25 : .45); if (fall) { snd.whoosh(1); navigator.vibrate?.(70); } else { snd.play('crash', 1.1); snd.play('bump2', 1, .8); snd.thump(1.3); navigator.vibrate?.([90, 40, 160]); for (let i = 0; i < 26; i++) puff(r, 5, .9, (Math.random() - .5) * 1.2); }
+  snd.scream(fall, 0, fall ? .12 : .08); bgm.duck(fall ? 2.5 : .8, fall ? .25 : .45); if (fall) { snd.whoosh(1); navigator.vibrate?.(70); } else { snd.play('crash', 1.1); snd.play('bump2', 1, .8); snd.thump(1.3); navigator.vibrate?.([90, 40, 160]); for (let i = 0; i < 26; i++) puff(r, 5, .9, (Math.random() - .5) * 1.2); }
 }
 function down(r, dt) {
   const b = r.bd, fall = r.down === 'fall'; r.dt += dt; const t = r.dt; if (fall) r.fall = t; else r.crash = t;
