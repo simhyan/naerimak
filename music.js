@@ -1,5 +1,5 @@
-// 배경음악: 직접 만든 네 곡(만드는 글은 게임음악/source/race.py). 첫 화면에서는 문 너머처럼 작게, 달리면 앞으로 나온다
-const LIST = { bike: [1, 2, 3], gun: [4, 3, 1], circuit: [2, 3, 1] }, LEN = [0, 45.1765, 52.5, 49.2308, 48], PRE = .5; // 앞뒤에 이어지는 0.5초를 덧붙여 두어 되풀이할 때 틈이 없다
+// 배경음악: 직접 만든 네 곡(만드는 글은 게임음악/source/funk_songs.py). 첫 화면에서는 문 너머처럼 작게, 달리면 앞으로 나온다
+const LIST = { bike: [1, 2, 3], gun: [4, 1], circuit: [2, 3, 1] }, LEN = [0, 32 * 240 / 116, 64, 28 * 240 / 104, 32 * 240 / 126], PRE = .5; // 앞뒤에 이어지는 0.5초를 덧붙여 두어 되풀이할 때 틈이 없다
 const LV = { menu: [.5, 3200], race: [.85, 19000], end: [.55, 5000] }; // 휴대폰 스피커로도 들리게: 달릴 때 음악이 바람·바퀴 소리보다 앞에 있다
 let A = null, g, f, src = null, buf = null, cur = 0, raced = false, mood = 'menu', turn = 0, kindOf = () => 'bike';
 export let quiet = localStorage.getItem('naerimak-mute') === '1', music = localStorage.getItem('naerimak-bgm') !== '0';
@@ -8,7 +8,7 @@ function stop() { if (!src) return; try { src.stop(); } catch { } src.disconnect
 function start() { if (!A || !buf || !music || quiet) return; stop(); src = A.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = PRE; src.loopEnd = PRE + LEN[cur]; src.connect(f); src.start(0, PRE); }
 async function next(tries = 0) { // 바로 앞 곡이 아닌 것으로
   const t = ++turn, l = LIST[kindOf()] || LIST.bike, c = l.filter(n => n !== cur), n = c[Math.random() * c.length | 0];
-  try { const r = await fetch(`a/bgm${n}.mp3`); if (!r.ok) throw 0; const b = await A.decodeAudioData(await r.arrayBuffer()); if (t !== turn) return; stop(); buf = b; cur = n; raced = mood === 'race'; start(); } catch { if (t === turn && tries < 4) setTimeout(() => { if (t === turn && music && !quiet) next(tries + 1); }, 1200 * (tries + 1)); } // 못 받거나 못 읽으면 다시
+  try { const r = await fetch(`a/bgm${n}.mp3?v=2`); if (!r.ok) throw 0; const b = await A.decodeAudioData(await r.arrayBuffer()); if (t !== turn) return; stop(); buf = b; cur = n; raced = mood === 'race'; start(); } catch { if (t === turn && tries < 4) setTimeout(() => { if (t === turn && music && !quiet) next(tries + 1); }, 1200 * (tries + 1)); } // 못 받거나 못 읽으면 다시
 }
 export const master = ctx => { const m = ctx.createDynamicsCompressor(); m.threshold.value = -5; m.knee.value = 4; m.ratio.value = 14; m.attack.value = .002; m.release.value = .12; m.connect(ctx.destination); return m; }; // 음악과 효과음이 겹쳐도 찢어지지 않게
 export function attach(ctx, to) { if (A || !ctx) return; A = ctx; g = A.createGain(); f = A.createBiquadFilter(); f.type = 'lowpass'; f.Q.value = .4; g.gain.value = 0; f.frequency.value = LV[mood][1]; f.connect(g).connect(to || A.destination); set(); if (music && !quiet) next(); }

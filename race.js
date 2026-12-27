@@ -1,6 +1,6 @@
 // 서킷: 솔숲 서킷을 세 바퀴 도는 포뮬러 경주. 차 뒤 낮은 카메라, 흐린 하늘, 빠를수록 화면 가장자리가 번진다
 import * as THREE from 'three';
-import * as bgm from './music.js?v=042';
+import * as bgm from './music.js?v=043';
 import { capPR, onQuality, mountBar } from './gq.js';
 import { fbm, rnd, clamp, mix, ss } from './track.js';
 import { CIRCUITS } from './maps.js';
