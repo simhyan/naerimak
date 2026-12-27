@@ -22,4 +22,9 @@
 3D 엔진: three.js (MIT)
 아침 절벽 하늘: Poly Haven drackenstein_quarry_puresky (CC0), 손발박자에서 가져옴. 나무 그림은 서킷과 같은 Poly Haven 나무 (CC0)
 0.4.0의 바위 열두 개(a/stones*)와 눈 덮인 전나무·푸른 전나무(a/imp_snowfir*, a/imp_spruce*): 블렌더로 직접 만들어 구움
-배경음악 네 곡(a/bgm1~4.mp3): 숫자 계산으로 직접 만든 곡. 외부 음원 없음
+배경음악 여섯 곡(a/bgm5~10.mp3): 아래 곡에서 되풀이되는 구간을 잘라 이어 붙이고 소리 크기와 저음을 고쳐 씀
+  Drive, Midnight Cruiser, Barriers: Zane Little Music, OpenGameArt (CC0)
+  Plomo: LushoGames, OpenGameArt (CC0)
+  "Rocket Power", "Ready Aim Fire" Kevin MacLeod (incompetech.com)
+  Licensed under Creative Commons: By Attribution 4.0 License
+  http://creativecommons.org/licenses/by/4.0/
