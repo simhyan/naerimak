@@ -1,10 +1,11 @@
 // 배경음악: 무료로 쓸 수 있는 곡에서 자연스럽게 되풀이되는 자리를 잘라 씀(만드는 글은 게임음악/무료곡/loop.py). 첫 화면에서는 문 너머처럼 작게, 달리면 앞으로 나온다
 const LIST = { bike: [5, 6, 7, 8], gun: [9, 10, 5], circuit: [5, 7, 8, 6] }, PRE = .5; // 앞뒤에 이어지는 0.5초를 덧붙여 두어 되풀이할 때 틈이 없다
 const TR = { 5: ['Drive', 'Zane Little Music', 47.99977324], 6: ['Midnight Cruiser', 'Zane Little Music', 57.03002268], 7: ['Barriers', 'Zane Little Music', 105.29031746], 8: ['Plomo', 'LushoGames', 55.55256236], 9: ['Rocket Power', 'Kevin MacLeod · CC BY 4.0', 46.15378685], 10: ['Ready Aim Fire', 'Kevin MacLeod · CC BY 4.0', 66.97673469] }; // 이름, 만든 사람, 한 바퀴 길이(초)
-const LV = { menu: [.5, 3200], race: [.85, 19000], end: [.55, 5000] }; // 휴대폰 스피커로도 들리게: 달릴 때 음악이 바람·바퀴 소리보다 앞에 있다
+const LV = { menu: [.4, 3200], race: [.68, 19000], end: [.44, 5000] }; // 휴대폰 스피커로도 들리게: 달릴 때 음악이 바람·바퀴 소리보다 앞에 있다
 let A = null, g, f, src = null, buf = null, cur = 0, raced = false, mood = 'menu', turn = 0, kindOf = () => 'bike';
 export let quiet = localStorage.getItem('naerimak-mute') === '1', music = localStorage.getItem('naerimak-bgm') !== '0';
 const set = (t = .25) => { if (!A) return; const [v, c] = LV[mood], n = A.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(music && !quiet ? v : 0, n, t); f.frequency.setTargetAtTime(c, n, t); };
+export function duck(sec, k = .3) { if (!A || !music || quiet) return; const n = A.currentTime, v = LV[mood][0]; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(v * k, n, .07); g.gain.setTargetAtTime(v, n + sec, .35); } // 비명이 들리도록 음악이 잠깐 물러난다
 function stop() { if (!src) return; try { src.stop(); } catch { } src.disconnect(); src = null; }
 function start() { if (!A || !buf || !music || quiet) return; stop(); src = A.createBufferSource(); src.buffer = buf; src.loop = true; src.loopStart = PRE; src.loopEnd = PRE + TR[cur][2]; src.connect(f); src.start(0, PRE); if (mood === 'race') say(`♪ ${TR[cur][0]} · ${TR[cur][1]}`, 3200); }
 async function next(tries = 0) { // 바로 앞 곡이 아닌 것으로

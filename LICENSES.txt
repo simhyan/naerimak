@@ -28,3 +28,4 @@
   "Rocket Power", "Ready Aim Fire" Kevin MacLeod (incompetech.com)
   Licensed under Creative Commons: By Attribution 4.0 License
   http://creativecommons.org/licenses/by/4.0/
+넘어질 때 비명(a/yell_*.mp3): 실제 녹음. HaelDB "Male Grunt/Yelling sounds", OpenGameArt (CC0) 다섯 개와 JohnsonBrandEditing "human male scream multi", Freesound (CC0) 한 개를 자르고 크기를 맞춰 씀
