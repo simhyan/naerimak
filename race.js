@@ -1,6 +1,6 @@
 // 서킷: 솔숲 서킷을 세 바퀴 도는 포뮬러 경주. 차 뒤 낮은 카메라, 흐린 하늘, 빠를수록 화면 가장자리가 번진다
 import * as THREE from 'three';
-import * as bgm from './music.js?v=041';
+import * as bgm from './music.js?v=042';
 import { capPR, onQuality, mountBar } from './gq.js';
 import { fbm, rnd, clamp, mix, ss } from './track.js';
 import { CIRCUITS } from './maps.js';
@@ -429,8 +429,8 @@ const puff = (r, c, a, sz = 1) => { const s = md(r.d), f = fwd(s), p = pos(s - 1
 // ── 소리: 엔진은 톱니파를 깎아 만들고, 부딪는 소리와 관중은 녹음을 쓴다 ──
 const au = { A: null, on: localStorage.getItem('naerimak-mute') !== '1', B: {} };
 function audioStart() {
-  if (au.A) { au.A.resume(); return; } try { au.A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const A = au.A; bgm.attach(A);
-  const cp = A.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; au.out = A.createGain(); au.out.gain.value = au.on ? .7 : 0; au.out.connect(cp).connect(A.destination);
+  if (au.A) { au.A.resume(); return; } try { au.A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; } const A = au.A; const bus = bgm.master(A); bgm.attach(A, bus);
+  const cp = A.createDynamicsCompressor(); cp.threshold.value = -14; cp.ratio.value = 5; au.out = A.createGain(); au.out.gain.value = au.on ? .7 : 0; au.out.connect(cp).connect(bus);
   const cv = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 128 - 1; cv[i] = Math.tanh(x * 2.2); }
   const eng = (g0) => { const shaper = A.createWaveShaper(); shaper.curve = cv; const o1 = A.createOscillator(), o2 = A.createOscillator(), o3 = A.createOscillator(), mx = A.createGain(), lp = A.createBiquadFilter(), g = A.createGain(), pan = A.createStereoPanner ? A.createStereoPanner() : A.createGain(); o1.type = 'sawtooth'; o2.type = 'sawtooth'; o3.type = 'square'; const g3 = A.createGain(); g3.gain.value = .25; o1.connect(mx); o2.connect(mx); o3.connect(g3).connect(mx); mx.gain.value = .5; lp.type = 'lowpass'; lp.Q.value = 2; mx.connect(shaper).connect(lp); lp.connect(g); g.gain.value = 0; g.connect(pan).connect(au.out); for (const o of [o1, o2, o3]) o.start(); return { o1, o2, o3, lp, g, pan, g0 }; };
   au.me = eng(.2); au.ai = eng(.12);

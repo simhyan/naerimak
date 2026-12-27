@@ -1,12 +1,13 @@
 // 소리: 관중은 실제 녹음, 부딪는 소리는 CC0 녹음, 바람·바퀴·폭포는 잡음을 깎아 만든다
 import { shotWave, mechWave, hitWave } from './gunsnd.js';
-let A = null, lim0, out, B = {}, wind, roll, fall, grit, buzz, hum, on = true, cries = [], raw = null;
+import { master } from './music.js';
+let A = null, bus = null, lim0, out, B = {}, wind, roll, fall, grit, buzz, hum, on = true, cries = [], raw = null;
 const CH = { roar: [[.1, 9.69], [9.95, 8.49], [18.6, 8.69]], cheer: [[27.45, 5.49], [33.1, 5.79], [39.05, 5.39]], small: [[44.6, 3.29], [48.05, 3.79], [52, 3.24]] };
 export const load = () => raw ||= Promise.all(['cheers.m4a', 'bump1.wav', 'bump2.wav', 'crash.wav'].map(n => fetch('a/' + n).then(r => r.arrayBuffer()).then(b => [n.split('.')[0], b]).catch(() => null)));
 export function start() { begin(); gunStart(); }
 function begin() {
   if (A) { A.resume(); return; } try { A = new (window.AudioContext || window.webkitAudioContext)(); } catch { return; }
-  const c = A.createDynamicsCompressor(); c.threshold.value = -13; c.ratio.value = 5; c.attack.value = .003; c.release.value = .18; out = A.createGain(); out.gain.value = on ? .7 : 0; const lim = lim0 = A.createGain(); lim.gain.value = .72; out.connect(c).connect(lim).connect(A.destination);
+  const c = A.createDynamicsCompressor(); c.threshold.value = -13; c.ratio.value = 5; c.attack.value = .003; c.release.value = .18; out = A.createGain(); out.gain.value = on ? .7 : 0; const lim = lim0 = A.createGain(); lim.gain.value = .72; bus = master(A); out.connect(c).connect(lim).connect(bus);
   load().then(l => l.forEach(e => e && A.decodeAudioData(e[1].slice(0), b => B[e[0]] = b, () => { })));
   const n = A.createBuffer(1, A.sampleRate * 3, A.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
   const loop = (type, f, q) => { const s = A.createBufferSource(), b = A.createBiquadFilter(), g = A.createGain(); s.buffer = n; s.loop = true; b.type = type; b.frequency.value = f; b.Q.value = q; g.gain.value = 0; s.connect(b).connect(g).connect(out); s.start(0, Math.random() * 2); return { b, g }; };
@@ -14,7 +15,7 @@ function begin() {
   const tick = A.createBuffer(1, A.sampleRate, A.sampleRate), t = tick.getChannelData(0); for (let k = 0; k < 24; k++) for (let i = 0; i < 180; i++) t[(k * A.sampleRate / 24 | 0) + i] = (Math.random() * 2 - 1) * Math.exp(-i / 22) * (k % 2 ? 1 : .8); // 뒷바퀴 딸깍이
   const s = A.createBufferSource(), h = A.createBiquadFilter(); s.buffer = tick; s.loop = true; h.type = 'highpass'; h.frequency.value = 2600; buzz = { s, g: A.createGain() }; buzz.g.gain.value = 0; s.connect(h).connect(buzz.g).connect(out); s.start();
 }
-export const ctx = () => A, tap = () => ({ n: lim0, A });
+export const ctx = () => A, tap = () => ({ n: lim0, A, bus }), mbus = () => bus;
 export const mute = v => { on = !v; if (A) out.gain.setTargetAtTime(on ? .7 : 0, A.currentTime, .05); };
 export const pause = v => { if (A) v ? A.suspend() : A.resume(); };
 const set = (p, v, t = .08) => p.setTargetAtTime(v, A.currentTime, t);

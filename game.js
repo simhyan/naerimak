@@ -265,7 +265,7 @@ const act = a => { inp.act = a; el.g.classList.toggle('on', !!a); if (a && state
 addEventListener('keydown', e => { if (e.repeat) return; key[e.code] = 1; if (/Arrow|Space/.test(e.code)) e.preventDefault(); if (e.code === 'Space' || e.code === 'ArrowUp') { if (state === 'menu' || body.classList.contains('done')) go(); else act(1); } if (e.code === 'Enter' && (state === 'menu' || body.classList.contains('done'))) { e.preventDefault(); go(); } setT(); }); addEventListener('keyup', e => { key[e.code] = 0; if (e.code === 'Space' || e.code === 'ArrowUp') act(0); setT(); }); addEventListener('contextmenu', e => e.preventDefault()); addEventListener('blur', () => { touch.clear(); side.l = side.r = 0; for (const k in key) key[k] = 0; setT(); act(0); });
 document.addEventListener('visibilitychange', () => { paused = document.hidden; last = 0; snd.pause(document.hidden); });
 bgm.button($('#mute'), q => snd.mute(q)); bgm.watch(() => loads ? 'load' : state, () => game);
-document.addEventListener('pointerup', () => { snd.start(); bgm.attach(snd.ctx()); }); // 소리는 첫 손길부터
+document.addEventListener('pointerup', () => { snd.start(); bgm.attach(snd.ctx(), snd.mbus()); }); // 소리는 첫 손길부터
 let rand = localStorage.getItem('naerimak-rand') === '1', played = false; const other = () => { const l = MAPS.filter(m => m.id !== mapId); return l[Math.random() * l.length | 0].id; }; // 랜덤: 판마다 다른 맵
 // 전체 화면: 카톡 안 브라우저는 폰의 기본 브라우저로 열고, 아이폰은 홈 화면에 추가해 열어야 전체 화면이 된다
 const UA = navigator.userAgent, KAKAO = /KAKAOTALK/i.test(UA), IOS = /iPhone|iPod/.test(UA) || /Macintosh/.test(UA) && navigator.maxTouchPoints > 1, ALONE = navigator.standalone || matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
